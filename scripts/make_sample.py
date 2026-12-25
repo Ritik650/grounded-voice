@@ -1,6 +1,6 @@
 """Synthesize a spoken question to test /chat without recording anything.
 
-    python scripts/make_sample.py "how much is the gigabit plan"
+    python scripts/make_sample.py "what does error E7 mean on the Daikin"
 
 Writes 16 kHz mono WAV -- the same format a browser sends -- to data/samples/.
 """
@@ -21,7 +21,7 @@ from app.tts import TTS  # noqa: E402
 
 
 def main() -> int:
-    text = " ".join(sys.argv[1:]) or "How much does the gigabit plan cost per month?"
+    text = " ".join(sys.argv[1:]) or "What does error E7 mean on the Daikin?"
     out = Path(sys.argv[0]).parent.parent / "data" / "samples" / "question.wav"
 
     tts = TTS()

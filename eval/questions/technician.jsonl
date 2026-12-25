@@ -1,0 +1,127 @@
+{"id": "single-en-01", "split": "test", "kind": "single", "language": "en", "question": "What does error E7 mean on a Daikin air conditioner?", "gold": ["daikin-ftk-b.md#E7"], "must_include": ["outdoor fan"]}
+{"id": "single-en-02", "split": "test", "kind": "single", "language": "en", "question": "My AC shows U4, what is wrong?", "gold": ["daikin-ftk-b.md#U4"], "must_include": ["outdoor unit"]}
+{"id": "single-en-03", "split": "test", "kind": "single", "language": "en", "question": "Why does the A5 error happen on the air conditioner?", "gold": ["daikin-ftk-b.md#A5"], "must_include": ["filter"]}
+{"id": "single-en-04", "split": "test", "kind": "single", "language": "en", "question": "What voltage range is fine when I see U2 on the Daikin?", "gold": ["daikin-ftk-b.md#U2"], "must_include": ["10 percent"]}
+{"id": "single-en-05", "split": "test", "kind": "single", "language": "en", "question": "The indoor blower on the split unit is spinning far too slowly", "gold": ["daikin-ftk-b.md#A6"], "must_include": ["half"]}
+{"id": "single-en-06", "split": "test", "kind": "single", "language": "en", "question": "Ice is forming on the indoor coil of the AC", "gold": ["daikin-ftk-b.md#A5"], "must_include": ["icing"]}
+{"id": "single-en-07", "split": "test", "kind": "single", "language": "en", "question": "The AC says C9, which sensor is that?", "gold": ["daikin-ftk-b.md#C9"], "must_include": ["room temperature thermistor"]}
+{"id": "single-en-08", "split": "test", "kind": "single", "language": "en", "question": "The compressor will not start on the Daikin", "gold": ["daikin-ftk-b.md#E6"], "must_include": ["compressor"]}
+{"id": "single-en-09", "split": "test", "kind": "single", "language": "en", "question": "At what temperature does the discharge pipe protection stop the AC compressor?", "gold": ["daikin-ftk-b.md#F3"], "must_include": ["110"]}
+{"id": "single-en-10", "split": "test", "kind": "single", "language": "en", "question": "The outdoor and indoor units are not talking to each other", "gold": ["daikin-ftk-b.md#U4"], "must_include": ["data"]}
+{"id": "single-en-11", "split": "test", "kind": "single", "language": "en", "question": "What is F01 on the Whirlpool washer?", "gold": ["whirlpool-wfw3090-wfw5090.md#F01"], "must_include": ["water"]}
+{"id": "single-en-12", "split": "test", "kind": "single", "language": "en", "question": "The washing machine takes forever to drain", "gold": ["whirlpool-wfw3090-wfw5090.md#F03"], "must_include": ["4 minutes"]}
+{"id": "single-en-13", "split": "test", "kind": "single", "language": "en", "question": "There is way too much foam in my washer", "gold": ["whirlpool-wfw3090-wfw5090.md#F18"], "must_include": ["foam"]}
+{"id": "single-en-14", "split": "test", "kind": "single", "language": "en", "question": "The washer door will not open after the cycle", "gold": ["whirlpool-wfw3090-wfw5090.md#F29"], "must_include": ["unlock"]}
+{"id": "single-en-15", "split": "test", "kind": "single", "language": "en", "question": "What resistance should the washer's drain pump have?", "gold": ["whirlpool-wfw3090-wfw5090.md#F03", "whirlpool-wfw3090-wfw5090.md#F18"], "must_include": ["15 to 60"]}
+{"id": "single-en-16", "split": "test", "kind": "single", "language": "en", "question": "My washing machine is not heating the water properly", "gold": ["whirlpool-wfw3090-wfw5090.md#F04", "whirlpool-wfw3090-wfw5090.md#F05", "whirlpool-wfw3090-wfw5090.md#F20"], "must_include": ["heat"]}
+{"id": "single-en-17", "split": "test", "kind": "single", "language": "en", "question": "The washer shows F36", "gold": ["whirlpool-wfw3090-wfw5090.md#F36"], "must_include": ["water level sensor"]}
+{"id": "single-en-18", "split": "test", "kind": "single", "language": "en", "question": "The washer drum is stuck and the motor is straining", "gold": ["whirlpool-wfw3090-wfw5090.md#F06"], "must_include": ["motor"]}
+{"id": "single-en-19", "split": "test", "kind": "single", "language": "en", "question": "The washing machine is overflowing", "gold": ["whirlpool-wfw3090-wfw5090.md#F24"], "must_include": ["overflow"]}
+{"id": "single-en-20", "split": "test", "kind": "single", "language": "en", "question": "What does F60 mean on the washer?", "gold": ["whirlpool-wfw3090-wfw5090.md#F60"], "must_include": ["microprocessor"]}
+{"id": "single-en-21", "split": "test", "kind": "single", "language": "en", "question": "The internet LED on my Archer C6 is orange", "gold": ["tplink-archer-c6.md#Orange internet light"], "must_include": ["no internet service"]}
+{"id": "single-en-22", "split": "test", "kind": "single", "language": "en", "question": "How do I factory reset the TP-Link router?", "gold": ["tplink-archer-c6.md#Factory reset"], "must_include": ["reset"]}
+{"id": "single-en-23", "split": "test", "kind": "single", "language": "en", "question": "I forgot my wifi password", "gold": ["tplink-archer-c6.md#Forgotten WiFi password"], "must_include": ["label"]}
+{"id": "single-en-24", "split": "test", "kind": "single", "language": "en", "question": "The power LED on the router keeps blinking", "gold": ["tplink-archer-c6.md#Power light is flashing"], "must_include": ["firmware"]}
+{"id": "single-en-25", "split": "test", "kind": "single", "language": "en", "question": "My phone cannot see the router's wireless network", "gold": ["tplink-archer-c6.md#WiFi network not visible"], "must_include": ["wireless network"]}
+{"id": "multi-en-01", "split": "test", "kind": "multi", "language": "en", "question": "E7 on an RK18B, which part do I order?", "gold": ["daikin-ftk-b.md#E7"], "must_include": ["outdoor fan motor"]}
+{"id": "multi-en-02", "split": "test", "kind": "multi", "language": "en", "question": "Which error codes can be fixed by replacing the drain pump?", "gold": ["whirlpool-wfw3090-wfw5090.md#F03", "whirlpool-wfw3090-wfw5090.md#F18", "whirlpool-wfw3090-wfw5090.md#F24"], "must_include": ["F03", "F18", "F24"]}
+{"id": "multi-en-03", "split": "test", "kind": "multi", "language": "en", "question": "What part do E1 and U4 have in common on the Daikin?", "gold": ["daikin-ftk-b.md#E1", "daikin-ftk-b.md#U4"], "must_include": ["outdoor main PCB"]}
+{"id": "multi-en-04", "split": "test", "kind": "multi", "language": "en", "question": "Which washer faults can a bad heating element explain?", "gold": ["whirlpool-wfw3090-wfw5090.md#F04", "whirlpool-wfw3090-wfw5090.md#F20"], "must_include": ["F04", "F20"]}
+{"id": "multi-en-05", "split": "test", "kind": "multi", "language": "en", "question": "Which codes on the air conditioner call for a new outdoor fan motor?", "gold": ["daikin-ftk-b.md#E7", "daikin-ftk-b.md#U2"], "must_include": ["E7", "U2"]}
+{"id": "multi-en-06", "split": "test", "kind": "multi", "language": "en", "question": "Do F01 and F36 on the washer share a part?", "gold": ["whirlpool-wfw3090-wfw5090.md#F01", "whirlpool-wfw3090-wfw5090.md#F36"], "must_include": ["water level sensor"]}
+{"id": "multi-en-07", "split": "test", "kind": "multi", "language": "en", "question": "Which AC errors could need a new indoor heat exchanger thermistor?", "gold": ["daikin-ftk-b.md#A5", "daikin-ftk-b.md#C4"], "must_include": ["A5", "C4"]}
+{"id": "multi-en-08", "split": "test", "kind": "multi", "language": "en", "question": "Which codes point to the door lock on the washer?", "gold": ["whirlpool-wfw3090-wfw5090.md#F13", "whirlpool-wfw3090-wfw5090.md#F29"], "must_include": ["F13", "F29"]}
+{"id": "multi-en-09", "split": "test", "kind": "multi", "language": "en", "question": "F24 on a WFW5090GW, which parts could I need?", "gold": ["whirlpool-wfw3090-wfw5090.md#F24"], "must_include": ["water inlet valve", "drain pump", "water level sensor"]}
+{"id": "multi-en-10", "split": "test", "kind": "multi", "language": "en", "question": "Which errors can the water inlet valve be responsible for?", "gold": ["whirlpool-wfw3090-wfw5090.md#F01", "whirlpool-wfw3090-wfw5090.md#F24"], "must_include": ["F01", "F24"]}
+{"id": "multi-en-11", "split": "test", "kind": "multi", "language": "en", "question": "What part would fix both A6 and C9 on the air conditioner?", "gold": ["daikin-ftk-b.md#A6", "daikin-ftk-b.md#C9"], "must_include": ["indoor control PCB"]}
+{"id": "multi-en-12", "split": "test", "kind": "multi", "language": "en", "question": "Which AC codes can end with replacing the compressor?", "gold": ["daikin-ftk-b.md#E6"], "must_include": ["E6"]}
+{"id": "multi-en-13", "split": "test", "kind": "multi", "language": "en", "question": "Is there one part that covers both F03 and F26 on the washer?", "gold": ["whirlpool-wfw3090-wfw5090.md#F03", "whirlpool-wfw3090-wfw5090.md#F26"], "must_include": ["main control unit"]}
+{"id": "multi-en-14", "split": "test", "kind": "multi", "language": "en", "question": "Which faults can a water temperature sensor cause in the washing machine?", "gold": ["whirlpool-wfw3090-wfw5090.md#F04", "whirlpool-wfw3090-wfw5090.md#F05"], "must_include": ["F04", "F05"]}
+{"id": "multi-en-15", "split": "test", "kind": "multi", "language": "en", "question": "What spare is common to E7 and U2?", "gold": ["daikin-ftk-b.md#E7", "daikin-ftk-b.md#U2"], "must_include": ["outdoor fan motor"]}
+{"id": "multi-en-16", "split": "test", "kind": "multi", "language": "en", "question": "Which washer codes might need a new main control unit?", "gold": ["whirlpool-wfw3090-wfw5090.md#F03", "whirlpool-wfw3090-wfw5090.md#F13", "whirlpool-wfw3090-wfw5090.md#F20", "whirlpool-wfw3090-wfw5090.md#F26", "whirlpool-wfw3090-wfw5090.md#F60"], "must_include": ["F03", "F13", "F20", "F26", "F60"]}
+{"id": "multi-en-17", "split": "test", "kind": "multi", "language": "en", "question": "My FTK12B says C4, what do I buy?", "gold": ["daikin-ftk-b.md#C4"], "must_include": ["indoor heat exchanger thermistor"]}
+{"id": "multi-en-18", "split": "test", "kind": "multi", "language": "en", "question": "Which error codes need the water level sensor?", "gold": ["whirlpool-wfw3090-wfw5090.md#F01", "whirlpool-wfw3090-wfw5090.md#F24", "whirlpool-wfw3090-wfw5090.md#F36"], "must_include": ["F01", "F24", "F36"]}
+{"id": "multi-en-19", "split": "test", "kind": "multi", "language": "en", "question": "What do F13 and F29 have in common?", "gold": ["whirlpool-wfw3090-wfw5090.md#F13", "whirlpool-wfw3090-wfw5090.md#F29"], "must_include": ["door lock"]}
+{"id": "multi-en-20", "split": "test", "kind": "multi", "language": "en", "question": "Which error codes can the high pressure switch cause?", "gold": ["daikin-ftk-b.md#E3"], "must_include": ["E3"]}
+{"id": "out_of_kb-en-01", "split": "test", "kind": "out_of_kb", "language": "en", "question": "Who won the last cricket world cup?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-02", "split": "test", "kind": "out_of_kb", "language": "en", "question": "What is the capital of France?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-03", "split": "test", "kind": "out_of_kb", "language": "en", "question": "My Samsung washing machine shows 4C", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-04", "split": "test", "kind": "out_of_kb", "language": "en", "question": "What does E99 mean on the Daikin?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-05", "split": "test", "kind": "out_of_kb", "language": "en", "question": "How much does a new Daikin air conditioner cost?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-06", "split": "test", "kind": "out_of_kb", "language": "en", "question": "My fridge is not cooling", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-07", "split": "test", "kind": "out_of_kb", "language": "en", "question": "How do I fix a cracked phone screen?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-08", "split": "test", "kind": "out_of_kb", "language": "en", "question": "What is the warranty period on the Whirlpool washer?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-09", "split": "test", "kind": "out_of_kb", "language": "en", "question": "The LG washer shows an OE error", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-10", "split": "test", "kind": "out_of_kb", "language": "en", "question": "How do I bake a chocolate cake?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-11", "split": "test", "kind": "out_of_kb", "language": "en", "question": "My laptop battery drains quickly", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-12", "split": "test", "kind": "out_of_kb", "language": "en", "question": "What does F88 mean on the washer?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-13", "split": "test", "kind": "out_of_kb", "language": "en", "question": "Which channel is showing the news?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-14", "split": "test", "kind": "out_of_kb", "language": "en", "question": "How do I change the oil in my car?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-15", "split": "test", "kind": "out_of_kb", "language": "en", "question": "What is the noise level of the Archer C6 fan?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-16", "split": "test", "kind": "out_of_kb", "language": "en", "question": "Netgear router light is amber", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-17", "split": "test", "kind": "out_of_kb", "language": "en", "question": "How many people live in Mumbai?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-18", "split": "test", "kind": "out_of_kb", "language": "en", "question": "What colour options does the washer come in?", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-19", "split": "test", "kind": "out_of_kb", "language": "en", "question": "The microwave is sparking", "gold": [], "must_include": []}
+{"id": "out_of_kb-en-20", "split": "test", "kind": "out_of_kb", "language": "en", "question": "Book me a flight to Delhi", "gold": [], "must_include": []}
+{"id": "hindi-hi-01", "split": "test", "kind": "hindi", "language": "hi", "question": "डाइकिन एसी पर E7 एरर का क्या मतलब है?", "gold": ["daikin-ftk-b.md#E7"], "must_include": []}
+{"id": "hindi-hi-02", "split": "test", "kind": "hindi", "language": "hi", "question": "वॉशिंग मशीन से पानी नहीं निकल रहा है", "gold": ["whirlpool-wfw3090-wfw5090.md#F03"], "must_include": []}
+{"id": "hindi-hi-03", "split": "test", "kind": "hindi", "language": "hi", "question": "राउटर की इंटरनेट लाइट नारंगी है", "gold": ["tplink-archer-c6.md#Orange internet light"], "must_include": []}
+{"id": "hindi-hi-04", "split": "test", "kind": "hindi", "language": "hi", "question": "मैं अपना वाईफाई पासवर्ड भूल गया हूँ", "gold": ["tplink-archer-c6.md#Forgotten WiFi password"], "must_include": []}
+{"id": "hindi-hi-05", "split": "test", "kind": "hindi", "language": "hi", "question": "एसी के इनडोर यूनिट पर बर्फ जम रही है", "gold": ["daikin-ftk-b.md#A5"], "must_include": []}
+{"id": "hindi-hi-06", "split": "test", "kind": "hindi", "language": "hi", "question": "वॉशिंग मशीन का दरवाज़ा नहीं खुल रहा है", "gold": ["whirlpool-wfw3090-wfw5090.md#F29"], "must_include": []}
+{"id": "hindi-hi-07", "split": "test", "kind": "hindi", "language": "hi", "question": "वॉशिंग मशीन में बहुत ज़्यादा झाग बन रहा है", "gold": ["whirlpool-wfw3090-wfw5090.md#F18"], "must_include": []}
+{"id": "hindi-hi-08", "split": "test", "kind": "hindi", "language": "hi", "question": "एसी में U4 एरर आ रहा है, क्या करूँ?", "gold": ["daikin-ftk-b.md#U4"], "must_include": []}
+{"id": "hindi-hi-09", "split": "test", "kind": "hindi", "language": "hi", "question": "वॉशर पर F36 दिख रहा है", "gold": ["whirlpool-wfw3090-wfw5090.md#F36"], "must_include": []}
+{"id": "hindi-hi-10", "split": "test", "kind": "hindi", "language": "hi", "question": "राउटर को फ़ैक्टरी रीसेट कैसे करें?", "gold": ["tplink-archer-c6.md#Factory reset"], "must_include": []}
+{"id": "hindi-hi-11", "split": "test", "kind": "hindi", "language": "hi", "question": "एसी का कंप्रेसर चालू नहीं हो रहा है", "gold": ["daikin-ftk-b.md#E6"], "must_include": []}
+{"id": "hindi-hi-12", "split": "test", "kind": "hindi", "language": "hi", "question": "वॉशिंग मशीन पानी गर्म नहीं कर रही है", "gold": ["whirlpool-wfw3090-wfw5090.md#F04", "whirlpool-wfw3090-wfw5090.md#F05", "whirlpool-wfw3090-wfw5090.md#F20"], "must_include": []}
+{"id": "hindi-hi-13", "split": "test", "kind": "hindi", "language": "hi", "question": "F60 के लिए कौन सा पार्ट चाहिए?", "gold": ["whirlpool-wfw3090-wfw5090.md#F60"], "must_include": []}
+{"id": "hindi-hi-14", "split": "test", "kind": "hindi", "language": "hi", "question": "राउटर की पावर लाइट बंद है", "gold": ["tplink-archer-c6.md#Power light is off"], "must_include": []}
+{"id": "hindi_out_of_kb-hi-01", "split": "test", "kind": "hindi_out_of_kb", "language": "hi", "question": "भारत की राजधानी क्या है?", "gold": [], "must_include": []}
+{"id": "hindi_out_of_kb-hi-02", "split": "test", "kind": "hindi_out_of_kb", "language": "hi", "question": "मेरा फ्रिज ठंडा नहीं कर रहा है", "gold": [], "must_include": []}
+{"id": "hindi_out_of_kb-hi-03", "split": "test", "kind": "hindi_out_of_kb", "language": "hi", "question": "सैमसंग वॉशिंग मशीन में एरर आ रहा है", "gold": [], "must_include": []}
+{"id": "tamil-ta-01", "split": "test", "kind": "tamil", "language": "ta", "question": "டைகின் ஏசியில் E7 பிழை என்றால் என்ன?", "gold": ["daikin-ftk-b.md#E7"], "must_include": []}
+{"id": "tamil-ta-02", "split": "test", "kind": "tamil", "language": "ta", "question": "வாஷிங் மெஷினில் இருந்து தண்ணீர் வெளியேறவில்லை", "gold": ["whirlpool-wfw3090-wfw5090.md#F03"], "must_include": []}
+{"id": "tamil-ta-03", "split": "test", "kind": "tamil", "language": "ta", "question": "ரூட்டரின் இணைய விளக்கு ஆரஞ்சு நிறத்தில் உள்ளது", "gold": ["tplink-archer-c6.md#Orange internet light"], "must_include": []}
+{"id": "tamil-ta-04", "split": "test", "kind": "tamil", "language": "ta", "question": "என் வைஃபை கடவுச்சொல்லை மறந்துவிட்டேன்", "gold": ["tplink-archer-c6.md#Forgotten WiFi password"], "must_include": []}
+{"id": "tamil-ta-05", "split": "test", "kind": "tamil", "language": "ta", "question": "ஏசியின் உட்புற யூனிட்டில் பனி உறைகிறது", "gold": ["daikin-ftk-b.md#A5"], "must_include": []}
+{"id": "tamil-ta-06", "split": "test", "kind": "tamil", "language": "ta", "question": "வாஷிங் மெஷின் கதவு திறக்கவில்லை", "gold": ["whirlpool-wfw3090-wfw5090.md#F29"], "must_include": []}
+{"id": "tamil-ta-07", "split": "test", "kind": "tamil", "language": "ta", "question": "வாஷிங் மெஷினில் அதிக நுரை வருகிறது", "gold": ["whirlpool-wfw3090-wfw5090.md#F18"], "must_include": []}
+{"id": "tamil-ta-08", "split": "test", "kind": "tamil", "language": "ta", "question": "ஏசியில் U4 பிழை காட்டுகிறது", "gold": ["daikin-ftk-b.md#U4"], "must_include": []}
+{"id": "tamil-ta-09", "split": "test", "kind": "tamil", "language": "ta", "question": "வாஷரில் F36 காட்டுகிறது", "gold": ["whirlpool-wfw3090-wfw5090.md#F36"], "must_include": []}
+{"id": "tamil-ta-10", "split": "test", "kind": "tamil", "language": "ta", "question": "ரூட்டரை எப்படி ஃபேக்டரி ரீசெட் செய்வது?", "gold": ["tplink-archer-c6.md#Factory reset"], "must_include": []}
+{"id": "tamil-ta-11", "split": "test", "kind": "tamil", "language": "ta", "question": "ஏசி கம்ப்ரசர் தொடங்கவில்லை", "gold": ["daikin-ftk-b.md#E6"], "must_include": []}
+{"id": "tamil-ta-12", "split": "test", "kind": "tamil", "language": "ta", "question": "வாஷிங் மெஷின் தண்ணீரை சூடாக்கவில்லை", "gold": ["whirlpool-wfw3090-wfw5090.md#F04", "whirlpool-wfw3090-wfw5090.md#F05", "whirlpool-wfw3090-wfw5090.md#F20"], "must_include": []}
+{"id": "tamil-ta-13", "split": "test", "kind": "tamil", "language": "ta", "question": "F60 க்கு எந்த பாகம் தேவை?", "gold": ["whirlpool-wfw3090-wfw5090.md#F60"], "must_include": []}
+{"id": "tamil-ta-14", "split": "test", "kind": "tamil", "language": "ta", "question": "ரூட்டரின் பவர் விளக்கு அணைந்துள்ளது", "gold": ["tplink-archer-c6.md#Power light is off"], "must_include": []}
+{"id": "tamil_out_of_kb-ta-01", "split": "test", "kind": "tamil_out_of_kb", "language": "ta", "question": "இந்தியாவின் தலைநகரம் எது?", "gold": [], "must_include": []}
+{"id": "tamil_out_of_kb-ta-02", "split": "test", "kind": "tamil_out_of_kb", "language": "ta", "question": "என் குளிர்சாதன பெட்டி குளிரவில்லை", "gold": [], "must_include": []}
+{"id": "tamil_out_of_kb-ta-03", "split": "test", "kind": "tamil_out_of_kb", "language": "ta", "question": "சாம்சங் வாஷிங் மெஷினில் பிழை வருகிறது", "gold": [], "must_include": []}
+{"id": "dev-en-01-dev", "split": "dev", "kind": "dev", "language": "en", "question": "AC compressor stops because the pipe is too hot", "gold": ["daikin-ftk-b.md#F3"], "must_include": []}
+{"id": "dev-en-02-dev", "split": "dev", "kind": "dev", "language": "en", "question": "washer is not filling", "gold": ["whirlpool-wfw3090-wfw5090.md#F01"], "must_include": []}
+{"id": "dev-en-03-dev", "split": "dev", "kind": "dev", "language": "en", "question": "no lights at all on the router", "gold": ["tplink-archer-c6.md#Power light is off"], "must_include": []}
+{"id": "dev-en-04-dev", "split": "dev", "kind": "dev", "language": "en", "question": "indoor fan of the AC not spinning", "gold": ["daikin-ftk-b.md#A6"], "must_include": []}
+{"id": "dev-en-05-dev", "split": "dev", "kind": "dev", "language": "en", "question": "washing machine drum does not turn", "gold": ["whirlpool-wfw3090-wfw5090.md#F06"], "must_include": []}
+{"id": "dev-en-06-dev", "split": "dev", "kind": "dev", "language": "en", "question": "wifi name does not show up on my laptop", "gold": ["tplink-archer-c6.md#WiFi network not visible"], "must_include": []}
+{"id": "dev-en-07-dev", "split": "dev", "kind": "dev", "language": "en", "question": "mains voltage problem on the air conditioner", "gold": ["daikin-ftk-b.md#U2"], "must_include": []}
+{"id": "dev-en-08-dev", "split": "dev", "kind": "dev", "language": "en", "question": "washer leaves soap foam everywhere", "gold": ["whirlpool-wfw3090-wfw5090.md#F18"], "must_include": []}
+{"id": "dev-en-09-dev", "split": "dev", "kind": "dev", "language": "en", "question": "cannot get the washer door open", "gold": ["whirlpool-wfw3090-wfw5090.md#F29"], "must_include": []}
+{"id": "dev-en-10-dev", "split": "dev", "kind": "dev", "language": "en", "question": "water stays in the washing machine tub", "gold": ["whirlpool-wfw3090-wfw5090.md#F03"], "must_include": []}
+{"id": "dev-hi-01-dev", "split": "dev", "kind": "dev", "language": "hi", "question": "वॉशिंग मशीन में पानी नहीं भर रहा", "gold": ["whirlpool-wfw3090-wfw5090.md#F01"], "must_include": []}
+{"id": "dev-hi-02-dev", "split": "dev", "kind": "dev", "language": "hi", "question": "एसी का पंखा नहीं घूम रहा", "gold": ["daikin-ftk-b.md#A6", "daikin-ftk-b.md#E7"], "must_include": []}
+{"id": "dev-ta-01-dev", "split": "dev", "kind": "dev", "language": "ta", "question": "ரூட்டரில் விளக்கு எரியவில்லை", "gold": ["tplink-archer-c6.md#Power light is off"], "must_include": []}
+{"id": "dev-ta-02-dev", "split": "dev", "kind": "dev", "language": "ta", "question": "வாஷிங் மெஷினில் தண்ணீர் நிரம்பவில்லை", "gold": ["whirlpool-wfw3090-wfw5090.md#F01"], "must_include": []}
+{"id": "dev_out_of_kb-en-01-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "en", "question": "what time is it in London", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-en-02-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "en", "question": "tell me a joke", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-en-03-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "en", "question": "my dishwasher leaks", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-en-04-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "en", "question": "how do I install Windows", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-en-05-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "en", "question": "the TV has no picture", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-en-06-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "en", "question": "what is the energy rating of the AC", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-en-07-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "en", "question": "where can I sell my old washer", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-en-08-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "en", "question": "how tall is Mount Everest", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-en-09-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "en", "question": "play some music", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-en-10-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "en", "question": "who invented the telephone", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-hi-01-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "hi", "question": "मौसम कैसा है", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-hi-02-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "hi", "question": "आज क्रिकेट मैच कब है", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-ta-01-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "ta", "question": "இன்று வானிலை எப்படி உள்ளது", "gold": [], "must_include": []}
+{"id": "dev_out_of_kb-ta-02-dev", "split": "dev", "kind": "dev_out_of_kb", "language": "ta", "question": "எனக்கு ஒரு கதை சொல்", "gold": [], "must_include": []}

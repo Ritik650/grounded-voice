@@ -16,7 +16,16 @@ from dataclasses import dataclass, field
 from threading import Lock
 
 # Stage order used for reporting, so tables always read in pipeline order.
-STAGE_ORDER = ["vad", "asr_queue", "asr", "retrieval", "llm", "tts_first_chunk", "tts_total"]
+STAGE_ORDER = [
+    "vad",
+    "asr_wait",  # turn time spent waiting for the transcript, part of which ran early
+    "preprocess",
+    "asr",
+    "retrieval",
+    "llm",
+    "tts_first_chunk",
+    "tts_total",
+]
 
 # The number that matters: user stops speaking -> first byte of audio plays.
 END_TO_END = "end_to_end_first_audio"

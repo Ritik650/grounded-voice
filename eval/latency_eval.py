@@ -38,12 +38,12 @@ from app.pipeline import VoiceAssistant  # noqa: E402
 from app.vad import SileroVAD  # noqa: E402
 
 QUESTIONS = [
-    "How much does the gigabit plan cost?",
-    "What happens if I pay my bill late?",
-    "My router light is blinking amber, what should I do?",
-    "Is there a fee for cancelling my contract early?",
-    "When does support close in the evening?",
-    "How long does a standard installation take?",
+    "What does error E7 mean on the Daikin?",
+    "Which codes can a bad drain pump cause?",
+    "My washer is not draining, what should I do?",
+    "Which part fixes F8 E1 on the Whirlpool?",
+    "How do I reset the Archer C6 router?",
+    "What causes error U4 on the Daikin?",
 ]
 
 

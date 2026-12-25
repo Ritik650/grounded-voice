@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Voice Assistant</title>
+<link rel="icon" href="data:,">
+<title>Technician Voice Assistant</title>
 <style>
   /* Design tokens from the "Synthetic Intelligence Console" system.
      Fonts are referenced but never fetched: the whole stack runs offline, and a
@@ -128,7 +129,7 @@
 
 <header>
   <div>
-    <div class="title">Voice Assistant</div>
+    <div class="title">Technician Voice Assistant</div>
     <div class="subtitle">streaming ASR &rarr; grounded LLM &rarr; TTS</div>
   </div>
   <div class="pills">
@@ -148,6 +149,8 @@
     <div class="status" id="status">Click to start talking</div>
     <button class="ghost" id="interrupt" disabled>Interrupt</button>
     <button class="ghost" id="reset" disabled>Reset</button>
+    <button class="ghost" id="photo">Send photo</button>
+    <input type="file" id="photo-file" accept="image/*" capture="environment" hidden>
   </div>
 </div>
 
@@ -225,6 +228,8 @@ function addRow(kind, text) {
   return row;
 }
 
+function addChip(row, text) { addSources(row, [text]); }
+
 function note(text, isError) {
   const el = document.createElement("div");
   el.className = "note" + (isError ? " error" : "");
@@ -257,6 +262,22 @@ function addSources(row, sources) {
     chip.className = "chip";
     chip.textContent = s;
     wrap.appendChild(chip);
+  }
+  row.querySelector(".bubble").appendChild(wrap);
+}
+
+function addLinks(row, links) {
+  const wrap = document.createElement("div");
+  wrap.className = "sources";
+  for (const { label, url } of links) {
+    if (!url.startsWith("https://")) continue;
+    const link = document.createElement("a");
+    link.className = "chip";
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = label;
+    wrap.appendChild(link);
   }
   row.querySelector(".bubble").appendChild(wrap);
 }
@@ -339,15 +360,21 @@ function connect() {
         break;
       case "final":
         clearPartial();
-        addRow("user", msg.text);
+        addChip(addRow("user", msg.text), msg.confident ? msg.language : msg.language + " / unclear");
+        state.botEl = null;
+        break;
+      case "photo":
+        addRow("user", msg.seen ? "Photo: " + msg.seen : "Photo: nothing readable");
         state.botEl = null;
         break;
       case "reply":
         // One reply message per sentence; append to the same bubble so a
         // multi-sentence answer reads as one turn.
         if (!state.botEl) state.botEl = addRow("bot", msg.text);
-        else state.botEl.querySelector(".bubble").textContent += " " + msg.text;
-        if (msg.sources) addSources(state.botEl, msg.sources);
+        // Append before any source chips; assigning textContent would delete them.
+        else state.botEl.querySelector(".bubble").firstChild.data += " " + msg.text;
+        if (msg.links && msg.links.length) addLinks(state.botEl, msg.links);
+        else if (msg.sources) addSources(state.botEl, msg.sources);
         break;
       case "audio_start":
         state.ttsRate = msg.sample_rate;
@@ -466,6 +493,38 @@ els.mic.onclick = async () => {
     await startRecording();
   } catch (err) {
     note("microphone unavailable: " + err.message, true);
+  }
+};
+
+// ---------- photo ----------
+
+// Scaled down here: a phone photo is several megabytes and the text stays readable at
+// 1600 px, which also keeps the upload under the server's limit.
+async function encodePhoto(file) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+
+$("photo").onclick = () => $("photo-file").click();
+$("photo-file").onchange = async (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";  // so choosing the same file again still fires
+  if (!file) return;
+  if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+    note("not connected", true);
+    return;
+  }
+  // The reply is audio, and a browser only starts audio from a user action like this one.
+  state.playCtx = state.playCtx || new AudioContext();
+  try {
+    send({ type: "image", data: await encodePhoto(file) });
+  } catch (err) {
+    note("could not read that image", true);
   }
 };
 

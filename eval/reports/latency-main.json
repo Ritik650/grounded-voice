@@ -1,0 +1,486 @@
+{
+ "en": {
+  "endpoint_to_audio": {
+   "median": 2354,
+   "min": 1835,
+   "max": 3028,
+   "n": 20
+  },
+  "silence_to_audio": {
+   "median": 2950,
+   "min": 2429,
+   "max": 3620,
+   "n": 20
+  },
+  "stages": {
+   "asr_queue": {
+    "median": 0,
+    "min": 0,
+    "max": 0,
+    "n": 20
+   },
+   "asr": {
+    "median": 1042,
+    "min": 867,
+    "max": 1203,
+    "n": 20
+   },
+   "retrieval": {
+    "median": 29,
+    "min": 15,
+    "max": 41,
+    "n": 20
+   },
+   "llm": {
+    "median": 0,
+    "min": 0,
+    "max": 3,
+    "n": 20
+   },
+   "tts_total": {
+    "median": 1380,
+    "min": 763,
+    "max": 2293,
+    "n": 20
+   },
+   "tts_first_chunk": {
+    "median": 2352,
+    "min": 1823,
+    "max": 3014,
+    "n": 20
+   },
+   "end_to_end_first_audio": {
+    "median": 2352,
+    "min": 1823,
+    "max": 3014,
+    "n": 20
+   }
+  },
+  "turns": [
+   {
+    "question": "How much does the gigabit plan cost?",
+    "reply": [
+     "The Gigabit plan provides 1000 megabits per second download and 500 megabits upload for eighty dollars a month."
+    ],
+    "endpoint_at": 3110.120800003642,
+    "heard": "How much does the Gigabit plan cost?",
+    "language": null,
+    "audio_at": 6138.148700003512,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1203.1,
+     "retrieval": 35.0,
+     "llm": 0.7,
+     "tts_total": 1809.1,
+     "tts_first_chunk": 3014.4,
+     "end_to_end_first_audio": 3014.4
+    },
+    "endpoint_to_audio": 3028,
+    "silence_to_audio": 3620
+   },
+   {
+    "question": "What happens if I pay my bill late?",
+    "reply": [
+     "Accounts more than 14 days overdue are charged a late fee of five dollars."
+    ],
+    "endpoint_at": 2822.443099998054,
+    "heard": "What happens if I pay my bill late?",
+    "language": null,
+    "audio_at": 5311.970700000529,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1073.9,
+     "retrieval": 31.0,
+     "llm": 0.4,
+     "tts_total": 1392.5,
+     "tts_first_chunk": 2488.0,
+     "end_to_end_first_audio": 2488.0
+    },
+    "endpoint_to_audio": 2490,
+    "silence_to_audio": 3048
+   },
+   {
+    "question": "My router light is blinking amber, what should I do?",
+    "reply": [
+     "If the power light is blinking amber, restart the router by unplugging it for thirty seconds."
+    ],
+    "endpoint_at": 3983.9145000005374,
+    "heard": "My router light is blinking amber, what should I do?",
+    "language": null,
+    "audio_at": 6397.812199997134,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 976.8,
+     "retrieval": 41.1,
+     "llm": 0.4,
+     "tts_total": 1407.5,
+     "tts_first_chunk": 2412.7,
+     "end_to_end_first_audio": 2412.7
+    },
+    "endpoint_to_audio": 2414,
+    "silence_to_audio": 3007
+   },
+   {
+    "question": "Is there a fee for cancelling my contract early?",
+    "reply": [
+     "There is no minimum contract and no early termination fee."
+    ],
+    "endpoint_at": 3568.6263000025065,
+    "heard": "Is there a fee for canceling my contract early?",
+    "language": null,
+    "audio_at": 5601.653500001703,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 962.4,
+     "retrieval": 34.6,
+     "llm": 0.4,
+     "tts_total": 1048.9,
+     "tts_first_chunk": 2031.9,
+     "end_to_end_first_audio": 2031.9
+    },
+    "endpoint_to_audio": 2033,
+    "silence_to_audio": 2630
+   },
+   {
+    "question": "When does support close in the evening?",
+    "reply": [
+     "Phone and chat support run from 7 a.m."
+    ],
+    "endpoint_at": 2985.205600001791,
+    "heard": "When does support close in the evening?",
+    "language": null,
+    "audio_at": 4943.176499997207,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1008.3,
+     "retrieval": 38.0,
+     "llm": 0.4,
+     "tts_total": 917.1,
+     "tts_first_chunk": 1953.4,
+     "end_to_end_first_audio": 1953.4
+    },
+    "endpoint_to_audio": 1958,
+    "silence_to_audio": 2538
+   },
+   {
+    "question": "How long does a standard installation take?",
+    "reply": [
+     "Standard installation is free and takes about two hours.",
+     "Plan changes take effect at the start of the next billing cycle, except upgrades, which take effect immediately and are prorated."
+    ],
+    "endpoint_at": 3341.005000002042,
+    "heard": "How long does a standard installation take?",
+    "language": null,
+    "audio_at": 5512.564700002258,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1048.8,
+     "retrieval": 25.0,
+     "llm": 0.4,
+     "tts_total": 2169.8,
+     "tts_first_chunk": 2165.3,
+     "end_to_end_first_audio": 2165.3
+    },
+    "endpoint_to_audio": 2172,
+    "silence_to_audio": 2776
+   },
+   {
+    "question": "How much is the starter plan?",
+    "reply": [
+     "The Starter plan provides 100 megabits per second download and 20 megabits upload for thirty dollars a month."
+    ],
+    "endpoint_at": 2805.378800003382,
+    "heard": "How much is the Starter Plan?",
+    "language": null,
+    "audio_at": 5362.263700000767,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1015.0,
+     "retrieval": 27.6,
+     "llm": 0.4,
+     "tts_total": 1536.1,
+     "tts_first_chunk": 2557.0,
+     "end_to_end_first_audio": 2557.0
+    },
+    "endpoint_to_audio": 2557,
+    "silence_to_audio": 3146
+   },
+   {
+    "question": "What are your support hours?",
+    "reply": [
+     "Emergency outage support runs 24 hours a day."
+    ],
+    "endpoint_at": 2537.0903000002727,
+    "heard": "What are your support hours?",
+    "language": null,
+    "audio_at": 4576.67329999822,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 867.2,
+     "retrieval": 31.2,
+     "llm": 0.8,
+     "tts_total": 1202.1,
+     "tts_first_chunk": 2038.4,
+     "end_to_end_first_audio": 2038.4
+    },
+    "endpoint_to_audio": 2040,
+    "silence_to_audio": 2648
+   },
+   {
+    "question": "How do I restart my router?",
+    "reply": [
+     "If the power light is blinking amber, restart the router by unplugging it for thirty seconds."
+    ],
+    "endpoint_at": 2628.9182000036817,
+    "heard": "How do I restart my router?",
+    "language": null,
+    "audio_at": 5055.189700004121,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1038.2,
+     "retrieval": 28.8,
+     "llm": 0.4,
+     "tts_total": 1368.1,
+     "tts_first_chunk": 2425.2,
+     "end_to_end_first_audio": 2425.2
+    },
+    "endpoint_to_audio": 2426,
+    "silence_to_audio": 2987
+   },
+   {
+    "question": "What speed does the gigabit plan have?",
+    "reply": [
+     "If the wired speed is below half your plan speed, restart the router first.",
+     "The Gigabit plan provides 1000 megabits per second download and 500 megabits upload for eighty dollars a month."
+    ],
+    "endpoint_at": 3310.812999996415,
+    "heard": "What speed does the Gigabit plan have?",
+    "language": null,
+    "audio_at": 5787.883299999521,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1076.1,
+     "retrieval": 32.2,
+     "llm": 0.4,
+     "tts_total": 2292.6,
+     "tts_first_chunk": 2476.0,
+     "end_to_end_first_audio": 2476.0
+    },
+    "endpoint_to_audio": 2477,
+    "silence_to_audio": 3058
+   },
+   {
+    "question": "How can I pay my bill?",
+    "reply": [
+     "I don't have that in my knowledge base."
+    ],
+    "endpoint_at": 2180.6240000005346,
+    "heard": "How can I pay my bill?",
+    "language": null,
+    "audio_at": 4165.929499999038,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1082.3,
+     "retrieval": 19.1,
+     "llm": 0.4,
+     "tts_total": 869.7,
+     "tts_first_chunk": 1953.4,
+     "end_to_end_first_audio": 1953.4
+    },
+    "endpoint_to_audio": 1985,
+    "silence_to_audio": 2559
+   },
+   {
+    "question": "Why is my wifi slow?",
+    "reply": [
+     "I don't have that in my knowledge base."
+    ],
+    "endpoint_at": 2438.55999999505,
+    "heard": "Why is my wife I slow?",
+    "language": null,
+    "audio_at": 4328.91329999984,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1029.1,
+     "retrieval": 14.8,
+     "llm": 0.4,
+     "tts_total": 845.7,
+     "tts_first_chunk": 1889.3,
+     "end_to_end_first_audio": 1889.3
+    },
+    "endpoint_to_audio": 1890,
+    "silence_to_audio": 2457
+   },
+   {
+    "question": "How do I report an outage?",
+    "reply": [
+     "Emergency outage support runs 24 hours a day.",
+     "If it is still amber after a restart, the line itself is likely down and you should report a fault."
+    ],
+    "endpoint_at": 2512.3839000007138,
+    "heard": "How do I report an outage?",
+    "language": null,
+    "audio_at": 4806.482499996491,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1033.3,
+     "retrieval": 24.7,
+     "llm": 1.6,
+     "tts_total": 2087.1,
+     "tts_first_chunk": 2292.1,
+     "end_to_end_first_audio": 2292.1
+    },
+    "endpoint_to_audio": 2294,
+    "silence_to_audio": 2912
+   },
+   {
+    "question": "Can I change my plan?",
+    "reply": [
+     "Plan changes take effect at the start of the next billing cycle, except upgrades, which take effect immediately and are prorated."
+    ],
+    "endpoint_at": 2285.0422999981674,
+    "heard": "Can I change my plan?",
+    "language": null,
+    "audio_at": 5025.3087999954005,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1038.5,
+     "retrieval": 31.2,
+     "llm": 0.4,
+     "tts_total": 1693.0,
+     "tts_first_chunk": 2739.1,
+     "end_to_end_first_audio": 2739.1
+    },
+    "endpoint_to_audio": 2740,
+    "silence_to_audio": 3332
+   },
+   {
+    "question": "When is my bill due?",
+    "reply": [
+     "I don't have that in my knowledge base."
+    ],
+    "endpoint_at": 2128.2743999981903,
+    "heard": "When is my bill due?",
+    "language": null,
+    "audio_at": 4108.121099998243,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1048.0,
+     "retrieval": 18.8,
+     "llm": 2.0,
+     "tts_total": 913.5,
+     "tts_first_chunk": 1978.7,
+     "end_to_end_first_audio": 1978.7
+    },
+    "endpoint_to_audio": 1980,
+    "silence_to_audio": 2549
+   },
+   {
+    "question": "Is there a data limit on the starter plan?",
+    "reply": [
+     "The Starter plan provides 100 megabits per second download and 20 megabits upload for thirty dollars a month.",
+     "It includes one router and a 500 gigabyte monthly data allowance."
+    ],
+    "endpoint_at": 3058.4333000006154,
+    "heard": "Is there a data limit on the Starter Plan?",
+    "language": null,
+    "audio_at": 5732.698699997854,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1104.6,
+     "retrieval": 29.1,
+     "llm": 2.6,
+     "tts_total": 2147.0,
+     "tts_first_chunk": 2672.4,
+     "end_to_end_first_audio": 2672.4
+    },
+    "endpoint_to_audio": 2674,
+    "silence_to_audio": 3284
+   },
+   {
+    "question": "How do I change my wifi password?",
+    "reply": [
+     "Wifi drops on some devices"
+    ],
+    "endpoint_at": 3150.285600000643,
+    "heard": "How do I change my Wifi password?",
+    "language": null,
+    "audio_at": 4984.968900003878,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1047.4,
+     "retrieval": 17.9,
+     "llm": 0.4,
+     "tts_total": 763.3,
+     "tts_first_chunk": 1823.1,
+     "end_to_end_first_audio": 1823.1
+    },
+    "endpoint_to_audio": 1835,
+    "silence_to_audio": 2429
+   },
+   {
+    "question": "What does the red light on the router mean?",
+    "reply": [
+     "If the power light is blinking amber, restart the router by unplugging it for thirty seconds."
+    ],
+    "endpoint_at": 2949.541300004057,
+    "heard": "What does the red light on the router mean?",
+    "language": null,
+    "audio_at": 5560.460800006695,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1129.5,
+     "retrieval": 28.0,
+     "llm": 0.4,
+     "tts_total": 1467.1,
+     "tts_first_chunk": 2609.7,
+     "end_to_end_first_audio": 2609.7
+    },
+    "endpoint_to_audio": 2611,
+    "silence_to_audio": 3177
+   },
+   {
+    "question": "Do you offer refunds?",
+    "reply": [
+     "I don't have that in my knowledge base."
+    ],
+    "endpoint_at": 2259.068400002434,
+    "heard": "Do you offer refunds?",
+    "language": null,
+    "audio_at": 4151.781200002006,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 988.0,
+     "retrieval": 30.2,
+     "llm": 1.3,
+     "tts_total": 868.6,
+     "tts_first_chunk": 1883.2,
+     "end_to_end_first_audio": 1883.2
+    },
+    "endpoint_to_audio": 1893,
+    "silence_to_audio": 2498
+   },
+   {
+    "question": "How do I run a speed test?",
+    "reply": [
+     "Run a speed test from a device connected by ethernet cable rather than over wifi."
+    ],
+    "endpoint_at": 2533.3084000012605,
+    "heard": "How do I run a speed test?",
+    "language": null,
+    "audio_at": 4960.841799998889,
+    "timings": {
+     "asr_queue": 0.0,
+     "asr": 1045.4,
+     "retrieval": 26.1,
+     "llm": 0.4,
+     "tts_total": 1365.4,
+     "tts_first_chunk": 2426.6,
+     "end_to_end_first_audio": 2426.6
+    },
+    "endpoint_to_audio": 2428,
+    "silence_to_audio": 3030
+   }
+  ]
+ }
+}

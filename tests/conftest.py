@@ -8,6 +8,7 @@ fresh clone can run the logic tests before downloading anything.
 
 from __future__ import annotations
 
+import logging
 import sys
 from pathlib import Path
 
@@ -17,6 +18,10 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.config import settings  # noqa: E402
+
+# A developer's .env must not decide what the tests exercise, or spend their quota.
+settings.gemini_api_key = settings.sarvam_api_key = ""
+settings.llm_backend, settings.asr_engine, settings.tts_engine = "extractive", "whisper", "auto"
 
 KB_FIXTURE = """
 # Test Knowledge Base
@@ -41,6 +46,13 @@ requires_vad = pytest.mark.skipif(
 )
 
 
+@pytest.fixture(autouse=True)
+def app_logs_reach_caplog():
+    """Starting the server detaches the `app` logger from the root logger that caplog
+    reads, which would break any log assertion that happens to run afterwards."""
+    logging.getLogger("app").propagate = True
+
+
 @pytest.fixture(scope="session")
 def tts():
     from app.tts import TTS
@@ -50,9 +62,9 @@ def tts():
 
 @pytest.fixture(scope="session")
 def asr():
-    from app.asr import ASR
+    from app.asr import build_asr
 
-    return ASR()
+    return build_asr()
 
 
 @pytest.fixture(scope="session")

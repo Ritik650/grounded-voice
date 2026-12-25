@@ -17,27 +17,30 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 
 from .config import settings
+from .language import LANGUAGES, PHRASES, detect_text_language, is_phrase, phrase
+from .quantities import numbers_in
 
 log = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
     "You are a voice assistant. You are speaking out loud, so:\n"
-    "- Answer ONLY from the provided context. If the context does not contain the "
-    "answer, say you don't have that information. Never guess.\n"
+    "- Answer ONLY from the provided context. Never guess.\n"
+    "- When the user describes a symptom, a fault in the context with that symptom is the "
+    "answer: name it and say what the manual says to check first.\n"
     f"- Be brief: at most {settings.llm_max_words} words, ideally one or two sentences.\n"
     "- Write plain spoken prose. No markdown, no bullet points, no numbered lists, "
     "no emoji, no citation brackets -- all of it gets read aloud literally.\n"
     "- Expand abbreviations and symbols into words a person would say."
 )
 
-NO_CONTEXT_REPLY = "I don't have that in my knowledge base."
+NO_CONTEXT_REPLY = PHRASES["no_context"]["en"]
 
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_SENTENCE_END = re.compile(r"(?<=[.!?।])\s+")
 _WORD = re.compile(r"[a-z0-9']+")
 _CONTEXT_BLOCK = re.compile(r"^\[(\d+)\]\s*\(([^)]*)\)\s*", re.MULTILINE)
 
@@ -174,6 +177,18 @@ def format_history(history: History | None, max_chars: int = 400) -> str:
 def build_prompt(question: str, context: str, history: History | None = None) -> str:
     context_block = context.strip() or "(no relevant documents were retrieved)"
     sections = [SYSTEM_PROMPT]
+    language = detect_text_language(question)
+    # An exact sentence, so that a refusal can be recognised instead of guessed at.
+    sections.append(
+        "If the context does not contain the answer, reply with exactly this sentence and "
+        f"nothing else: {phrase('no_context', language)}"
+    )
+    if language != "en":
+        sections.append(
+            f"The user is speaking {LANGUAGES[language].name}. Answer in {LANGUAGES[language].name}, "
+            "in its own script, even though the context is in English. Keep model names, part "
+            "numbers and error codes exactly as the context writes them."
+        )
     if past := format_history(history):
         sections.append(f"{HISTORY_PREAMBLE}\n{past}")
     sections.append(f"Context:\n{context_block}")
@@ -184,6 +199,10 @@ def build_prompt(question: str, context: str, history: History | None = None) ->
 def _clip(text: str, limit: int) -> str:
     text = " ".join(text.split())
     return text if len(text) <= limit else text[:limit] + "..."
+
+
+def is_refusal(reply: str) -> bool:
+    return is_phrase("no_context", reply)
 
 
 class ExtractiveBackend:
@@ -201,6 +220,11 @@ class ExtractiveBackend:
         yield self.complete(question, context, history)
 
     def complete(self, question: str, context: str, history: History | None = None) -> str:
+        if detect_text_language(question) != "en":
+            # It can only quote English and match English words. Questions about manuals
+            # never get here in this mode: the agent composes those answers itself.
+            return phrase("no_context", detect_text_language(question))
+
         # History is deliberately ignored. Resolving "that one" needs a language
         # model; sentence ranking cannot do it, and splicing the previous question
         # into the term set would just pull in stale keywords and mis-rank.
@@ -288,7 +312,10 @@ class GeminiBackend:
         if not settings.gemini_api_key:
             raise RuntimeError("GEMINI_API_KEY is not set (LLM_BACKEND=gemini).")
 
-        self._client = genai.Client(api_key=settings.gemini_api_key)
+        self._client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options={"timeout": settings.gemini_timeout_s * 1000},
+        )
         self.model = settings.gemini_model
         self._config = self._build_config()
 
@@ -334,6 +361,10 @@ class GeminiBackend:
     def complete(self, question: str, context: str, history: History | None = None) -> str:
         return "".join(self.stream(question, context, history)).strip()
 
+    def raw(self, prompt: str) -> str:
+        """One completion of a prompt that is not a grounded question."""
+        return "".join(self._generate(prompt, None)).strip()
+
 
 class OllamaBackend:
     name = "ollama"
@@ -344,11 +375,17 @@ class OllamaBackend:
         self._client = httpx.Client(base_url=settings.ollama_host, timeout=120.0)
 
     def stream(self, question: str, context: str, history: History | None = None):
+        yield from self._generate(build_prompt(question, context, history))
+
+    def raw(self, prompt: str) -> str:
+        return "".join(self._generate(prompt)).strip()
+
+    def _generate(self, prompt: str) -> Iterator[str]:
         import json
 
         payload = {
             "model": settings.ollama_model,
-            "prompt": build_prompt(question, context, history),
+            "prompt": prompt,
             "stream": True,
             "options": {"temperature": 0.2, "num_predict": settings.llm_max_words * 3},
         }
@@ -388,6 +425,36 @@ def get_llm(backend: str | None = None):
         return ExtractiveBackend()
 
 
+@lru_cache(maxsize=1024)
+def translate(text: str, language: str, backend: str) -> str | None:
+    """`text` in `language` by a language model, or None when that cannot be trusted.
+
+    None when there is no model, when the call fails, and when the numbers and codes on the
+    two sides differ. The caller then shows the original: "15 ohms" that becomes "50 ohms"
+    in translation is worse than an answer in the wrong language.
+    """
+    llm = get_llm(backend)
+    if not hasattr(llm, "raw"):
+        return None
+    prompt = (
+        f"Translate this text for a repair technician into {LANGUAGES[language].name}. "
+        "Reply with the translation only. Keep every instruction and every condition. Keep "
+        "error codes, model names and part names exactly as written, in Latin letters. Write "
+        f"numbers as digits, exactly as they are in the text.\n\n{text}"
+    )
+    try:
+        translated = " ".join(llm.raw(prompt).split())
+    except Exception as exc:
+        log.warning("Translation failed (%s); keeping the original.", _brief(exc))
+        return None
+    if not translated or detect_text_language(translated) != language:
+        return None
+    if language != "en" and numbers_in(translated) != numbers_in(text):
+        log.warning("Translation changed a number or code; keeping the original.")
+        return None
+    return translated
+
+
 def answer(
     question: str, context: str, backend: str | None = None, history: History | None = None
 ) -> str:
@@ -398,10 +465,16 @@ def answer(
         if isinstance(llm, ExtractiveBackend):
             raise
         log.warning("%s", _fallback_reason(llm, exc))
-        return speakable(ExtractiveBackend().complete(question, context))
+        return speakable(offline_reply(question, context))
 
 
-def _iter_tokens(llm, question: str, context: str, history: History | None = None) -> Iterator[str]:
+def _iter_tokens(
+    llm,
+    question: str,
+    context: str,
+    history: History | None = None,
+    fallback: Callable[[], Iterator[str]] | None = None,
+) -> Iterator[str]:
     """Token stream with a per-turn safety net.
 
     Free-tier Gemini has a low requests-per-minute ceiling, so a 429 mid-conversation
@@ -425,11 +498,24 @@ def _iter_tokens(llm, question: str, context: str, history: History | None = Non
             log.warning("%s -- reply truncated (already speaking)", _fallback_reason(llm, exc))
             return
         log.warning("%s", _fallback_reason(llm, exc))
-        yield ExtractiveBackend().complete(question, context)
+        yield " ".join(fallback()) if fallback else offline_reply(question, context)
+
+
+def offline_reply(question: str, context: str) -> str:
+    """What to say when the hosted model failed. It is honest about it where the extractive
+    backend has nothing to offer, instead of claiming the manual lacks the answer."""
+    language = detect_text_language(question)
+    if language != "en":
+        return phrase("service_busy", language)
+    return ExtractiveBackend().complete(question, context)
 
 
 def stream_sentences(
-    question: str, context: str, backend: str | None = None, history: History | None = None
+    question: str,
+    context: str,
+    backend: str | None = None,
+    history: History | None = None,
+    fallback: Callable[[], Iterator[str]] | None = None,
 ) -> Iterator[str]:
     """Regroup the token stream into whole sentences.
 
@@ -439,7 +525,7 @@ def stream_sentences(
     natural, and they arrive fast enough to keep the latency win.
     """
     buffer = ""
-    for token in _iter_tokens(get_llm(backend), question, context, history):
+    for token in _iter_tokens(get_llm(backend), question, context, history, fallback):
         buffer += token
         while True:
             match = _SENTENCE_END.search(buffer)
@@ -452,6 +538,10 @@ def stream_sentences(
     tail = speakable(buffer)
     if tail:
         yield tail
+
+
+def split_sentences(text: str) -> list[str]:
+    return [s for part in _SENTENCE_END.split(text) if (s := speakable(part))]
 
 
 def _status_code(exc: Exception) -> int | None:

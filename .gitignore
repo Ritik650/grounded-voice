@@ -9,6 +9,7 @@ models/
 data/eval/
 data/samples/*.wav
 data/tmp/
+data/tickets.jsonl
 eval/results/
 
 .env
@@ -16,3 +17,6 @@ eval/results/
 .DS_Store
 .idea/
 .vscode/
+
+# Photos of real devices stay on this machine
+data/photos/
