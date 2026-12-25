@@ -18,7 +18,7 @@ from threading import Lock
 # Stage order used for reporting, so tables always read in pipeline order.
 STAGE_ORDER = [
     "vad",
-    "asr_queue",
+    "asr_wait",  # turn time spent waiting for the transcript, part of which ran early
     "preprocess",
     "asr",
     "retrieval",

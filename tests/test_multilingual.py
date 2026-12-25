@@ -105,14 +105,14 @@ def test_sarvam_failures_fall_back_to_local_models(monkeypatch):
     assert engine.synthesize("hello there").size > 0
 
     asr = SarvamASR.__new__(SarvamASR)
-    asr.client = client
+    asr.client, asr.router, asr.english = client, None, None
     monkeypatch.setattr(SarvamASR, "transcribe", lambda self, audio, **kw: Transcript("local"))
     assert asr.transcribe_final(np.zeros(16_000, np.float32)).text == "local"
 
 
 @pytest.mark.parametrize(
     ("guess", "prob", "expected"),
-    [("en", 0.99, "fast"), ("en", 0.93, "multilingual"), ("hi", 0.99, "multilingual")],
+    [("en", 0.999, "fast"), ("en", 0.98, "multilingual"), ("hi", 0.999, "multilingual")],
 )
 def test_only_confident_english_takes_the_fast_path(monkeypatch, guess, prob, expected):
     class Fake:
@@ -126,6 +126,51 @@ def test_only_confident_english_takes_the_fast_path(monkeypatch, guess, prob, ex
     asr.router = asr.english = Fake()
     monkeypatch.setattr(ASR, "transcribe", lambda self, audio, **kw: Transcript("multilingual"))
     assert asr.transcribe(np.zeros(16_000, np.float32)).text == expected
+
+
+def test_confident_english_never_leaves_the_machine(monkeypatch):
+    class Hosted:
+        def transcribe(self, audio):
+            raise AssertionError("English was sent to the hosted engine")
+
+    asr = SarvamASR.__new__(SarvamASR)
+    asr.client = Hosted()
+    monkeypatch.setattr(SarvamASR, "route", lambda self, audio: "en")
+    monkeypatch.setattr(SarvamASR, "transcribe", lambda self, audio, **kw: Transcript("local"))
+    assert asr.transcribe_final(np.zeros(16_000, np.float32)).text == "local"
+
+
+def test_a_failed_model_admits_it_instead_of_denying_the_manual(monkeypatch):
+    class Down:
+        name = "down"
+
+        def stream(self, question, context, history=None):
+            raise RuntimeError("503")
+            yield
+
+    monkeypatch.setitem(llm.BACKENDS, "down", Down)
+    llm.get_llm.cache_clear()
+    reply = " ".join(llm.stream_sentences("राउटर बंद है", "ctx", backend="down"))
+    assert reply == phrase("service_busy", "hi")
+    llm.get_llm.cache_clear()
+
+
+def test_scoring_keeps_indic_vowel_signs():
+    """Whisper's basic normaliser deletes combining marks, which makes these two equal."""
+    from eval.multilingual_wer import normalize
+
+    assert normalize("की") != normalize("क")
+    assert normalize("மின்") != normalize("மன")
+    assert normalize("राउटर की लाइट, नारंगी है।") == "राउटर की लाइट नारंगी है"
+
+
+def test_long_openings_are_cut_once_at_a_clause():
+    from app.tts import opening_clause
+
+    long = "For E7, outdoor fan motor lock, the part is the outdoor fan motor or the main PCB."
+    pieces = opening_clause(long)
+    assert len(pieces) == 2 and " ".join(pieces) == long
+    assert opening_clause("E7, outdoor fan motor lock.") == ["E7, outdoor fan motor lock."]
 
 
 @requires_piper

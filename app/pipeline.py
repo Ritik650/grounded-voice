@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from . import llm
-from .agent import Agent, Plan, SessionState, supported, to_english
+from .agent import Agent, Plan, SessionState, supported
 from .asr import ASR, Transcript, build_asr
 from .audio import load_audio
 from .config import settings
@@ -64,6 +64,7 @@ class TurnResult:
     timings: dict[str, float] = field(default_factory=dict)
     grounded: bool = True
     language: str = "en"
+    links: list[dict[str, str]] = field(default_factory=list)  # official manual pages
     route: str = ""  # which branch of the agent answered
     needs_repeat: bool = False  # heard something, but too unsure of it to answer
 
@@ -113,8 +114,6 @@ class VoiceAssistant:
         self.asr.transcribe(silence)  # router, plus whichever model it picks
         self.asr.transcribe(silence, language="hi" if "hi" in settings.languages else "en")
         self.tts.warmup()
-        if settings.languages != ["en"]:
-            to_english("तैयार", "hi")  # loads the translator
         self._warmup_llm()
 
     def _warmup_llm(self) -> None:
@@ -137,11 +136,15 @@ class VoiceAssistant:
 
     # -- stages ---------------------------------------------------------------
 
-    def transcribe(self, audio: np.ndarray, trace: Trace) -> Transcript:
+    def transcribe(
+        self, audio: np.ndarray, trace: Trace, language: str | None = None
+    ) -> Transcript:
         with trace.stage("preprocess"):
             audio = preprocess(audio)
         with trace.stage("asr"):
-            return self.asr.transcribe_final(audio, initial_prompt=self._asr_prompt)
+            return self.asr.transcribe_final(
+                audio, initial_prompt=self._asr_prompt, language=language
+            )
 
     def plan(
         self,
@@ -154,8 +157,7 @@ class VoiceAssistant:
     ) -> Plan:
         """Let the agent decide what this turn needs, retrieval included."""
         with trace.stage("retrieval"):
-            structured = self.llm_backend == "extractive"
-            plan = self.agent.plan(question, state, history, structured, attempt, language)
+            plan = self.agent.plan(question, state, history, self.llm_backend, attempt, language)
         log_retrieval(question, plan.chunks)
         return plan
 
@@ -173,7 +175,7 @@ class VoiceAssistant:
         reply simply ends at its last supported sentence.
         """
         if plan.reply is not None:
-            yield from plan.sentences()
+            yield from plan.sentences(self.llm_backend)
             return
         for attempt in range(2):
             spoken = False
@@ -190,7 +192,7 @@ class VoiceAssistant:
             if attempt == 0:
                 retry = self.plan(plan.question, trace, history, state, attempt=1)
                 if retry.reply is not None:
-                    yield from retry.sentences()
+                    yield from retry.sentences(self.llm_backend)
                     return
                 plan.chunks, plan.context, plan.sources = retry.chunks, retry.context, retry.sources
         yield phrase("no_context", plan.language)
@@ -218,12 +220,13 @@ class VoiceAssistant:
             )
 
         sources: list[str] = []
+        links: list[dict[str, str]] = []
         route = "repeat"
         if heard.confident:
             plan = self.plan(transcript, trace)
             with trace.stage("llm"):
                 reply = " ".join(self.sentences(plan, trace))
-            sources, route = plan.sources, plan.route
+            sources, route, links = plan.sources, plan.route, plan.links
         else:
             reply = phrase("repeat", heard.language)
 
@@ -238,6 +241,7 @@ class VoiceAssistant:
             transcript=transcript,
             reply=reply,
             sources=[] if llm.is_refusal(reply) else sources,
+            links=[] if llm.is_refusal(reply) else links,
             audio=speech,
             sample_rate=self.tts.sample_rate,
             timings=trace.as_dict(),

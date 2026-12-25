@@ -19,6 +19,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.config import settings  # noqa: E402
 
+# A developer's .env must not decide what the tests exercise, or spend their quota.
+settings.gemini_api_key = settings.sarvam_api_key = ""
+settings.llm_backend, settings.asr_engine, settings.tts_engine = "extractive", "whisper", "auto"
+
 KB_FIXTURE = """
 # Test Knowledge Base
 

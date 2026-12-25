@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import logging
 import math
+import os
+import re
 import wave
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -50,6 +52,7 @@ class PiperEngine:
                 f"Piper voice missing at {path}. Run: python scripts/download_models.py"
             )
         self.voice = PiperVoice.load(path)
+        self.voice.session = _session(path)
         self.sample_rate = self.voice.config.sample_rate
         self._syn_config = SynthesisConfig(
             length_scale=settings.tts_length_scale, normalize_audio=True
@@ -78,6 +81,22 @@ class PiperEngine:
             tail = buf[n_full * frame_bytes :]
         if tail:
             yield AudioFrame(tail, self.sample_rate)
+
+
+def _session(path: Path):
+    """Piper opens its model with ONNX Runtime's defaults, which start a thread per core and
+    keep them spinning between calls. On a laptop with fast and slow cores that doubled the
+    time to first audio (median 304 against 176 ms on a short sentence), and the spinning
+    threads take time from recognition, which runs next."""
+    import onnxruntime as ort
+
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = settings.tts_threads or min(
+        6, max(1, (os.cpu_count() or 2) // 2)
+    )
+    options.inter_op_num_threads = 1
+    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    return ort.InferenceSession(str(path), sess_options=options, providers=["CPUExecutionProvider"])
 
 
 class NullEngine:
@@ -162,7 +181,9 @@ class TTS:
         return self.engine_for(text).synthesize(text)
 
     def stream(self, text: str, frame_ms: int | None = None) -> Iterator[AudioFrame]:
-        return self.engine_for(text).stream(text, frame_ms=frame_ms)
+        engine = self.engine_for(text)
+        for piece in opening_clause(text):
+            yield from engine.stream(piece, frame_ms=frame_ms)
 
     def to_wav(self, text: str, path: str | Path) -> Path:
         path = Path(path)
@@ -184,6 +205,21 @@ class TTS:
         elapsed = time.perf_counter() - start
         log.info("TTS warmup (%s) took %.2fs", self.engine.name, elapsed)
         return elapsed
+
+
+def opening_clause(text: str) -> list[str]:
+    """Split a long sentence after its first clause, so that clause can play sooner.
+
+    Synthesis time grows with length and nothing is heard until the whole piece is done. Only
+    one cut, at a comma or colon where a speaker would pause anyway: intonation is planned
+    per piece, and more cuts sound like a list.
+    """
+    if len(text) < 60:
+        return [text]
+    for match in re.finditer(r"[,:;](?=\s)", text):
+        if match.end() >= 12 and len(text) - match.end() >= 20:
+            return [text[: match.end()], text[match.end() :].strip()]
+    return [text]
 
 
 WARMUP_TEXT = {"en": "Ready.", "hi": "तैयार।", "ta": "தயார்."}

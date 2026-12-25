@@ -216,3 +216,82 @@ def _wav(samples: np.ndarray, rate: int) -> bytes:
         w.setframerate(rate)
         w.writeframes(float32_to_pcm16(samples))
     return buf.getvalue()
+
+
+class _CountingAssistant:
+    """Just enough of VoiceAssistant to see how often, and on what, a turn is decoded."""
+
+    asr_prompt = None
+
+    def __init__(self):
+        self.decoded = []
+        self.asr = self
+
+    def route(self, audio):
+        return "en"
+
+    def is_hosted(self, language):
+        return False
+
+    def transcribe(self, audio, trace, language):
+        from app.asr import Transcript
+
+        self.decoded.append((len(audio), language))
+        return Transcript("")  # an empty transcript ends the turn here
+
+
+def _session_in_a_pause(assistant, speech_frames):
+    import numpy as np
+
+    from app.server import Session
+
+    session = Session(None, assistant)
+
+    class Segmenter:
+        in_speech = True
+        silence_ms = 200
+        current_audio = np.zeros(8000, np.float32)
+
+    session.segmenter = Segmenter()
+    session.segmenter.speech_frames = speech_frames
+    return session
+
+
+async def _pause(session):
+    import asyncio
+
+    session._start_early()  # detects the language
+    await session._routed
+    session._start_early()  # starts the transcript
+    session._start_early()  # must not start it twice
+    await asyncio.sleep(0)
+
+
+def test_transcript_started_in_the_closing_pause_is_used():
+    import asyncio
+
+    import numpy as np
+
+    async def scenario():
+        assistant = _CountingAssistant()
+        session = _session_in_a_pause(assistant, speech_frames=40)
+        await _pause(session)
+        await session.on_utterance(np.zeros(16_000, np.float32), speech_frames=40)
+        return assistant.decoded
+
+    assert asyncio.run(scenario()) == [(8000, "en")]
+
+
+def test_early_transcript_is_discarded_when_the_user_goes_on():
+    import asyncio
+
+    import numpy as np
+
+    async def scenario():
+        assistant = _CountingAssistant()
+        session = _session_in_a_pause(assistant, speech_frames=40)
+        await _pause(session)
+        await session.on_utterance(np.zeros(16_000, np.float32), speech_frames=55)
+        return assistant.decoded
+
+    assert asyncio.run(scenario())[-1] == (16_000, "en"), "answered from half a question"

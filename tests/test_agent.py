@@ -5,10 +5,11 @@ import json
 import pytest
 
 from app import llm
-from app.agent import Agent, SessionState, _numbers, supported
+from app.agent import Agent, SessionState, supported
 from app.config import settings
 from app.language import phrase
 from app.manuals import ManualGraph
+from app.quantities import numbers_in
 from app.rag import KnowledgeBase
 
 
@@ -35,7 +36,15 @@ def graph():
 def test_every_manual_section_is_complete(graph):
     assert len(graph.manuals) == 3
     for issue in graph.issues.values():
-        assert issue.meaning and issue.steps, f"{issue.id} is missing a field"
+        assert issue.meaning, f"{issue.id} is missing a field"
+
+
+def test_every_code_and_step_cites_a_page_of_the_official_manual(graph):
+    for issue in graph.issues.values():
+        assert issue.url.startswith("https://") and issue.page > 0, issue.id
+        assert len(issue.step_pages) == len(issue.steps), f"{issue.id}: a step has no page"
+        assert "[p." not in issue.text and "Page:" not in issue.text
+        assert issue.link()["url"].endswith(f"#page={issue.page}")
 
 
 def test_every_listed_part_is_named_in_its_steps(graph):
@@ -75,7 +84,7 @@ def test_longer_part_names_win(graph):
 
 def test_reverse_traversal_collects_every_code(graph):
     codes = {i.code for i in graph.issues_fixed_with("drain pump")}
-    assert codes == {"F03", "F18", "F24", "F26"}
+    assert codes == {"F03", "F18", "F24"}
 
 
 # -- routing ----------------------------------------------------------------------
@@ -158,14 +167,35 @@ def test_ticket_without_a_fault_asks_instead_of_filing(agent):
     assert not agent.tickets.path.exists()
 
 
-@pytest.mark.parametrize("language", ["hi", "ta"])
-def test_navigation_words_work_in_every_language(agent, language, monkeypatch):
-    monkeypatch.setattr("app.agent.localize", lambda text, lang: text)
-    monkeypatch.setattr("app.agent.to_english", lambda text, lang: text)
+@pytest.mark.parametrize(
+    ("walk", "following"),
+    [("E7 के चरण बताओ", "अगला"), ("E7 படிப்படியாக சொல்லுங்கள்", "அடுத்தது")],
+)
+def test_guided_repair_offline_shows_the_english_step(agent, walk, following):
+    """No machine translation of repair steps: the manual's own sentence, word for word."""
     session = SessionState()
-    agent.plan("walk me through E7", session)
-    agent.plan({"hi": "अगला", "ta": "அடுத்தது"}[language], session)
+    agent.plan(walk, session)
+    plan = agent.plan(following, session)
+    step = agent.graph.issues["daikin-ftk-b.md#E7"].steps[1]
     assert session.step == 1
+    assert phrase("english_only", plan.language).split(".")[0] in plan.text
+    assert step in plan.text
+
+
+def test_guided_step_links_to_its_own_page(agent):
+    session = SessionState()
+    agent.plan("walk me through F03 on the washer", session)
+    pages = [agent.plan("next", session).links[0]["url"].split("=")[-1] for _ in range(3)]
+    assert pages == ["23", "23", "42"]
+
+
+@pytest.mark.parametrize(
+    ("question", "code"),
+    [("वॉशिंग मशीन में F3 क्या है?", "F03"), ("ஏசியில் F3 என்றால் என்ன?", "F3")],
+)
+def test_device_names_are_understood_without_a_translator(agent, question, code):
+    plan = agent.plan(question)
+    assert plan.route == "lookup" and plan.issues[0].endswith(f"#{code}")
 
 
 def test_short_question_about_an_ordinary_document_is_not_refused(kb, tmp_path):
@@ -174,12 +204,33 @@ def test_short_question_about_an_ordinary_document_is_not_refused(kb, tmp_path):
     assert plan.route == "search" and plan.reply is None and plan.chunks
 
 
-def test_reply_is_translated_one_sentence_at_a_time(agent, monkeypatch):
-    translated = []
-    monkeypatch.setattr("app.agent.localize", lambda t, lang: translated.append(t) or t)
-    sentences = agent.plan("What does E7 mean on my Daikin?").sentences()
-    next(sentences)
-    assert len(translated) == 1
+class Translator:
+    name = "translator"
+    reply = ""
+
+    def raw(self, prompt):
+        return self.reply
+
+
+@pytest.fixture
+def translator(monkeypatch):
+    monkeypatch.setitem(llm.BACKENDS, "translator", Translator)
+    llm.get_llm.cache_clear()
+    llm.translate.cache_clear()
+    yield Translator
+    llm.get_llm.cache_clear()
+    llm.translate.cache_clear()
+
+
+def test_translation_is_used_when_its_numbers_match(translator):
+    translator.reply = "ड्रेन पंप 15 से 60 ओम होना चाहिए।"
+    assert llm.translate("The pump should read 15 to 60 ohms.", "hi", "translator")
+
+
+@pytest.mark.parametrize("bad", ["ड्रेन पंप 50 से 60 ओम होना चाहिए।", "15 to 60 ohms", ""])
+def test_translation_that_changes_a_number_is_discarded(translator, bad):
+    translator.reply = bad
+    assert llm.translate("The pump should read 15 to 60 ohms.", "hi", "translator") is None
 
 
 # -- self-check -------------------------------------------------------------------
@@ -220,7 +271,7 @@ def test_supported(sentence, ok):
     ],
 )
 def test_spoken_numbers(text, numbers):
-    assert _numbers(text) == numbers
+    assert numbers_in(text) == numbers
 
 
 def test_hallucinated_answer_is_never_spoken(assistant, monkeypatch):

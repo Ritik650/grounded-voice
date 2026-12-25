@@ -65,17 +65,12 @@ def main() -> int:
     except ImportError:
         print("  skip    embedding cache (fastembed not installed yet)")
 
-    # Whisper, and the translator the offline backend uses for Hindi and Tamil.
     from faster_whisper.utils import download_model
-    from huggingface_hub import snapshot_download
 
-    from app.translate import MODEL_FILES
-
-    print("  cache   speech recognition and translation models")
+    print("  cache   speech recognition models")
     for size in (settings.asr_model_size, settings.asr_english_model, settings.asr_router_model):
         if size:
             download_model(size)
-    snapshot_download(settings.translation_model, allow_patterns=MODEL_FILES)
 
     print("Done.")
     return 0

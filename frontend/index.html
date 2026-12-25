@@ -265,6 +265,22 @@ function addSources(row, sources) {
   row.querySelector(".bubble").appendChild(wrap);
 }
 
+function addLinks(row, links) {
+  const wrap = document.createElement("div");
+  wrap.className = "sources";
+  for (const { label, url } of links) {
+    if (!url.startsWith("https://")) continue;
+    const link = document.createElement("a");
+    link.className = "chip";
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = label;
+    wrap.appendChild(link);
+  }
+  row.querySelector(".bubble").appendChild(wrap);
+}
+
 // ---------- playback ----------
 
 function playChunk(arrayBuffer) {
@@ -356,7 +372,8 @@ function connect() {
         if (!state.botEl) state.botEl = addRow("bot", msg.text);
         // Append before any source chips; assigning textContent would delete them.
         else state.botEl.querySelector(".bubble").firstChild.data += " " + msg.text;
-        if (msg.sources) addSources(state.botEl, msg.sources);
+        if (msg.links && msg.links.length) addLinks(state.botEl, msg.links);
+        else if (msg.sources) addSources(state.botEl, msg.sources);
         break;
       case "audio_start":
         state.ttsRate = msg.sample_rate;

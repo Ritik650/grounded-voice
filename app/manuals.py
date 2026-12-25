@@ -59,10 +59,18 @@ class Issue:
     parts: list[str] = field(default_factory=list)
     source: str = ""
     text: str = ""
+    url: str = ""  # the manufacturer's manual
+    page: int = 0  # PDF page describing the fault
+    step_pages: list[list[int]] = field(default_factory=list)  # PDF pages behind each step
 
     @property
     def id(self) -> str:
         return f"{self.source}#{self.code or self.title}"
+
+    def link(self, step: int | None = None) -> dict[str, str]:
+        """The official manual, opened at the page behind this fault or one of its steps."""
+        page = self.step_pages[step][0] if step is not None else self.page
+        return {"label": f"{self.device}, manual page {page}", "url": f"{self.url}#page={page}"}
 
     @property
     def spoken_name(self) -> str:
@@ -86,10 +94,16 @@ def parse_manual(text: str, source: str) -> Manual | None:
     device = _field(text, "Device")
     if not device:
         return None
+    url = re.search(r"https?://\S+", _field(text, "Source"))
     issues = []
     for section in re.split(r"^## ", text, flags=re.MULTILINE)[1:]:
         heading, _, body = section.partition("\n")
         code, sep, title = heading.partition(": ")
+        cited = re.findall(r"^\d+\. (.+?) \[p\. ([\d, ]+)\]$", body, flags=re.MULTILINE)
+        page = _field(body, "Page")
+        # Citations are for people and links. In the embedded text they would only be noise,
+        # and a model reading them might say them aloud.
+        body = re.sub(r" \[p\. [\d, ]+\]$|^Page: \d+\n", "", body, flags=re.MULTILINE)
         steps = re.findall(r"^\d+\. (.+)$", body, flags=re.MULTILINE)
         issues.append(
             Issue(
@@ -101,6 +115,9 @@ def parse_manual(text: str, source: str) -> Manual | None:
                 steps=[s.strip() for s in steps],
                 parts=_list(_field(body, "Parts")),
                 source=source,
+                url=url.group(0) if url else "",
+                page=int(page or 0),
+                step_pages=[[int(p) for p in pages.split(",")] for _, pages in cited],
                 text=f"{device}. {heading.strip()}\n{body.strip()}",
             )
         )

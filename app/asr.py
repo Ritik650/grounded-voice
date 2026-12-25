@@ -54,8 +54,11 @@ class _CachingWhisper(WhisperModel):
     """
 
     _last: tuple[np.ndarray, object] | None = None
+    window_frames: int | None = None  # encode only this much of the padded 30 s
 
     def encode(self, features: np.ndarray):
+        if self.window_frames:
+            features = np.ascontiguousarray(features[..., : self.window_frames])
         if self._last is not None and np.array_equal(self._last[0], features):
             return self._last[1]
         output = super().encode(features)
@@ -90,7 +93,10 @@ class ASR:
         model_size: str | None = None,
         device: str | None = None,
         compute_type: str | None = None,
+        window_s: int | None = None,
     ):
+        """`window_s`: encode this many seconds instead of 30, for clips well inside it."""
+        self.window_s = window_s
         self.model_size = model_size or settings.asr_model_size
         self.device = device or settings.asr_device
         self.compute_type = compute_type or settings.asr_compute_type
@@ -101,6 +107,7 @@ class ASR:
             device=self.device,
             compute_type=self.compute_type,
             num_workers=1,
+            cpu_threads=settings.asr_threads or min(8, max(1, (os.cpu_count() or 2) // 2)),
         )
 
     @property
@@ -144,6 +151,10 @@ class ASR:
         if language != "en":
             initial_prompt = None
 
+        # Six seconds of slack: with less, the decoder does not notice the speech has ended.
+        fits = self.window_s and len(audio) / settings.sample_rate <= self.window_s - 6
+        self.model.window_frames = self.window_s * 100 if fits else None
+
         segments, _ = self.model.transcribe(
             audio,
             language=language,
@@ -181,6 +192,14 @@ class ASR:
             duration_s=len(audio) / settings.sample_rate,
         )
 
+    def route(self, audio: np.ndarray) -> str | None:
+        """ "en" when this is confidently English, else None: let the main model decide."""
+        return None
+
+    def is_hosted(self, language: str | None) -> bool:
+        """Would the final decode of this language leave the machine?"""
+        return False
+
     def transcribe_final(self, audio: np.ndarray, **kwargs) -> Transcript:
         """The decode that drives an answer. Hosted engines override this one only."""
         return self.transcribe(audio, **kwargs)
@@ -200,19 +219,29 @@ class RoutedASR(ASR):
         super().__init__(**kwargs)
         self.english = self.router = None
         if settings.asr_english_model and self.multilingual and settings.asr_language == "auto":
-            self.english = ASR(settings.asr_english_model, self.device, self.compute_type)
+            self.english = ASR(
+                settings.asr_english_model,
+                self.device,
+                self.compute_type,
+                window_s=settings.asr_english_window_s,
+            )
             self.router = ASR(settings.asr_router_model, self.device, self.compute_type)
 
+    def route(self, audio: np.ndarray) -> str | None:
+        if not self.router or audio.size < settings.sample_rate // 10:
+            return None
+        guess, prob = self.router.detect_language(audio.astype(np.float32, copy=False))
+        return "en" if guess == "en" and prob >= settings.asr_router_threshold else None
+
     def transcribe(self, audio: np.ndarray, *args, language: str | None = None, **kwargs):
-        if language is None and self.router and audio.size >= settings.sample_rate // 10:
-            guess, prob = self.router.detect_language(audio.astype(np.float32, copy=False))
-            if guess == "en" and prob >= settings.asr_router_threshold:
-                return self.english.transcribe(audio, *args, language="en", **kwargs)
+        """`language="en"` skips detection, for a caller that has already routed this turn."""
+        if (language or self.route(audio)) == "en" and self.english:
+            return self.english.transcribe(audio, *args, language="en", **kwargs)
         return super().transcribe(audio, *args, language=language, **kwargs)
 
 
 class SarvamASR(RoutedASR):
-    """Sarvam's hosted recogniser, with local Whisper behind it.
+    """Sarvam for everything that is not confidently English, with local Whisper behind it.
 
     Partials always run locally: they re-decode the growing buffer about once a second,
     which would be a paid network call each time for text that is thrown away.
@@ -224,15 +253,20 @@ class SarvamASR(RoutedASR):
         self.client = client or SarvamClient()
         super().__init__(**kwargs)
 
-    def transcribe_final(self, audio: np.ndarray, **kwargs) -> Transcript:
+    def is_hosted(self, language: str | None) -> bool:
+        return language != "en"
+
+    def transcribe_final(self, audio: np.ndarray, language: str | None = None, **kwargs):
+        if (language or self.route(audio)) == "en":
+            return self.transcribe(audio, language="en", **kwargs)
         try:
-            text, language = self.client.transcribe(audio)
+            text, detected = self.client.transcribe(audio)
         except Exception as exc:
             log.warning("Sarvam ASR failed (%s); using local Whisper.", type(exc).__name__)
             return self.transcribe(audio, **kwargs)
         return Transcript(
             text=text,
-            language=language or detect_text_language(text),
+            language=detected or detect_text_language(text),
             duration_s=len(audio) / settings.sample_rate,
         )
 
@@ -306,14 +340,16 @@ class StreamingTranscriber:
         new_samples = len(self._buffer) - self._last_decoded_len
         return new_samples >= self.min_new_audio_s * settings.sample_rate
 
-    def partial(self) -> str | None:
+    def partial(self, language: str | None = None) -> str | None:
         """Decode the buffer if enough new audio has arrived; None otherwise."""
         if not self.should_decode():
             return None
         self._last_decoded_len = len(self._buffer)
         # Greedy on partials: they are throwaway, and beam search would steal CPU
         # from the final decode that actually drives the answer.
-        result = self.asr.transcribe(self._buffer, beam_size=1, initial_prompt=self.initial_prompt)
+        result = self.asr.transcribe(
+            self._buffer, beam_size=1, initial_prompt=self.initial_prompt, language=language
+        )
         if result.text and result.text != self._last_text:
             self._last_text = result.text
             return result.text

@@ -16,7 +16,8 @@ Server -> client
                               endpointed transcript; this is what drives the answer.
                               When not confident, the reply asks the user to repeat
   {"type": "photo", "seen"}   what was read from the photo
-  {"type": "reply", "text"}   one per sentence; the first also has "sources" and "route"
+  {"type": "reply", "text"}   one per sentence; the first also has "sources", "route" and
+                              "links" to pages of the official manual
   {"type": "audio_start", "sample_rate"}   binary frames follow, at *this* rate
   binary                      PCM16LE mono TTS audio
   {"type": "audio_end"}
@@ -140,6 +141,7 @@ async def chat(file: UploadFile = File(...)):
         "transcript": result.transcript,
         "reply": result.reply,
         "sources": result.sources,
+        "links": result.links,
         "grounded": result.grounded,
         "language": result.language,
         "needs_repeat": result.needs_repeat,
@@ -203,6 +205,9 @@ class Session:
         # CPU-limited container. So the machine's own speed decides whether partials
         # are affordable, rather than a constant tuned on a fast laptop.
         self._partial_ms = 0.0
+        # Recognition started during the closing pause, before the endpoint is certain.
+        self._routed: asyncio.Task | None = None  # language of the utterance in progress
+        self._early: tuple[int, asyncio.Task] | None = None  # (speech_frames, transcript)
         self._response: asyncio.Task | None = None
         self._cancel = threading.Event()  # read by the response thread between frames
 
@@ -217,6 +222,7 @@ class Session:
 
         self._sources: list[str] = []
         self._route = ""
+        self._links: list[dict[str, str]] = []  # pages of the official manual
         self.language = "en"  # last language spoken; a photo has none of its own
 
     # -- messaging ------------------------------------------------------------
@@ -244,7 +250,9 @@ class Session:
                 await self.barge_in()
             elif event.type is EventType.UTTERANCE:
                 await self.send_json({"type": "vad", "state": "speech_end"})
-                await self.on_utterance(event.audio)
+                await self.on_utterance(event.audio, event.speech_frames)
+
+        self._start_early()
 
         # Never start a partial once the user has stopped making sound. Partials and
         # the final transcript share one Whisper model, so a partial launched into the
@@ -264,6 +272,39 @@ class Session:
             self._partial_running = True
             asyncio.create_task(self._emit_partial())
 
+    def _start_early(self) -> None:
+        """Do the work that does not need to wait for the end of the utterance.
+
+        The language is detected while the user is still talking. The transcript is started
+        in the first moments of a pause: if it turns out to be the end, most of the decode is
+        already done, and if the user goes on, it is discarded.
+        """
+        seg = self.segmenter
+        if not seg.in_speech or not settings.asr_early_ms:
+            return
+        if self._routed is None and (
+            seg.speech_frames * settings.frame_ms >= settings.asr_router_seconds * 1000
+            or seg.silence_ms >= settings.asr_early_ms
+        ):
+            self._routed = asyncio.create_task(
+                asyncio.to_thread(self.assistant.asr.route, seg.current_audio)
+            )
+        if self._routed is None or not self._routed.done() or self._routed.exception():
+            return
+        language = self._routed.result()
+        hosted = self.assistant.asr.is_hosted(language)
+        wait = settings.asr_early_hosted_ms if hosted else settings.asr_early_ms
+        if seg.silence_ms < wait or (self._early and self._early[0] == seg.speech_frames):
+            return
+        task = asyncio.create_task(self._decode(seg.current_audio, language))
+        self._early = (seg.speech_frames, task)
+
+    async def _decode(self, audio, language: str | None) -> tuple[Transcript, dict[str, float]]:
+        trace = Trace(label="asr")
+        async with self._asr_lock:
+            heard = await asyncio.to_thread(self.assistant.transcribe, audio, trace, language)
+        return heard, trace.stages
+
     @property
     def _partial_budget_ms(self) -> float:
         """How long a partial may take and still be certain to finish before the
@@ -274,9 +315,13 @@ class Session:
         try:
             if not self.partials.should_decode():
                 return
+            # Without a routed language a partial would detect it again on every decode.
+            if self._routed and not self._routed.done():
+                return
+            language = self._routed.result() if self._routed else None
             async with self._asr_lock:
                 started = time.monotonic()
-                text = await asyncio.to_thread(self.partials.partial)
+                text = await asyncio.to_thread(self.partials.partial, language)
                 elapsed_ms = (time.monotonic() - started) * 1000
 
             # Track the worst recent cost rather than an average: one slow decode is
@@ -297,16 +342,24 @@ class Session:
         finally:
             self._partial_running = False
 
-    async def on_utterance(self, audio) -> None:
+    async def on_utterance(self, audio, speech_frames: int = -1) -> None:
         trace = Trace(label="stream_turn")
-        # Timed separately so contention shows up in /metrics instead of hiding inside
-        # an inflated ASR figure.
-        with trace.stage("asr_queue"):
-            await self._asr_lock.acquire()
-        try:
-            heard = await asyncio.to_thread(self.assistant.transcribe, audio, trace)
-        finally:
-            self._asr_lock.release()
+        routed, early = self._routed, self._early
+        self._routed = self._early = None
+        # Timed as the turn experiences it: "asr" is what the decode cost, "asr_wait" is how
+        # much of that, plus any queueing behind another decode, came after the endpoint.
+        with trace.stage("asr_wait"):
+            heard = None
+            if early and early[0] == speech_frames:
+                with contextlib.suppress(Exception):
+                    heard, stages = await early[1]
+            if heard is None:
+                language = None
+                if routed:
+                    with contextlib.suppress(Exception):
+                        language = await routed
+                heard, stages = await self._decode(audio, language)
+        trace.stages.update(stages)
         self.partials.reset()
 
         if not heard:
@@ -355,11 +408,11 @@ class Session:
         )
 
     def _remember_plan(self, plan) -> None:
-        self._sources, self._route = plan.sources, plan.route
+        self._sources, self._route, self._links = plan.sources, plan.route, plan.links
 
     async def respond(self, heard: Transcript, trace: Trace, phrase_key: str | None = None) -> None:
         self._cancel.clear()
-        self._sources, self._route = [], ""
+        self._sources, self._route, self._links = [], "", []
         loop = asyncio.get_running_loop()
         spoken: list[str] = []
 
@@ -406,7 +459,7 @@ class Session:
     async def _announce(self, sentence: str, already_started: bool) -> None:
         payload = {"type": "reply", "text": sentence}
         if not already_started:  # sources and route describe the turn, so send them once
-            payload |= {"sources": self._sources, "route": self._route}
+            payload |= {"sources": self._sources, "route": self._route, "links": self._links}
         await self.send_json(payload)
         if not already_started:
             self._playback_started = time.monotonic()
@@ -453,6 +506,7 @@ class Session:
         conversation. Closing the socket does the same by discarding the Session."""
         await self.barge_in()
         self.segmenter = UtteranceSegmenter(vad=self.segmenter.vad)
+        self._routed = self._early = None
         self.partials.reset()
         self.history.clear()
         self.state.clear()
@@ -461,7 +515,7 @@ class Session:
         for event in self.segmenter.flush():
             if event.type is EventType.UTTERANCE:
                 await self.send_json({"type": "vad", "state": "speech_end"})
-                await self.on_utterance(event.audio)
+                await self.on_utterance(event.audio, event.speech_frames)
 
     async def close(self) -> None:
         self._cancel.set()

@@ -39,6 +39,7 @@ class VadEvent:
     audio: np.ndarray | None = None  # populated for UTTERANCE
     start_s: float = 0.0
     end_s: float = 0.0
+    speech_frames: int = 0  # frames up to the last one with speech in it
 
     @property
     def duration_s(self) -> float:
@@ -159,6 +160,17 @@ class UtteranceSegmenter:
         return self._in_speech and self._silence_run > 0
 
     @property
+    def silence_ms(self) -> float:
+        """Length of the pause the speaker is currently in."""
+        return 1000.0 * self._silence_run * self.window / self.sample_rate
+
+    @property
+    def speech_frames(self) -> int:
+        """Frames up to the last one with speech. Unchanged across a pause, so it tells
+        whether anything was said since an earlier look."""
+        return max(0, len(self._frames) - self._silence_run)
+
+    @property
     def current_audio(self) -> np.ndarray:
         """Audio buffered for the utterance in progress, including pre-roll.
 
@@ -239,6 +251,7 @@ class UtteranceSegmenter:
             audio=audio,
             start_s=self._to_seconds(self._start_frame),
             end_s=self._to_seconds(self._frames_seen),
+            speech_frames=self.speech_frames,
         )
         self._discard()
         return event

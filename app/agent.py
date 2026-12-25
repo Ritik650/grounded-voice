@@ -37,8 +37,9 @@ from langgraph.graph import END, START, StateGraph
 
 from . import llm
 from .config import settings
-from .language import detect_text_language, phrase
+from .language import OR, detect_text_language, device_name, gloss, phrase
 from .manuals import Issue, ManualGraph, Mentions
+from .quantities import NUMBER_VALUES, numbers_in
 from .rag import Chunk, KnowledgeBase
 
 log = logging.getLogger(__name__)
@@ -57,7 +58,7 @@ _WHICH_CODES = re.compile(r"\b(which|what|list|all|other)\b.{0,25}\b(codes?|erro
 _SHARED = re.compile(r"\b(both|common|share[ds]?|same)\b")
 _REFERS_BACK = re.compile(r"\b(it|that|this|they|them|those|one|same)\b")
 
-# Matched on the user's own words: these are too short to survive translation reliably.
+# Matched on the user's own words, in every language.
 NAVIGATION = {
     "next": r"\bnext\b|\bdone\b|\bcontinue\b|\bgo on\b|अगल|आगे|हो गया|அடுத்த|முடிந்தது",
     "repeat": r"\brepeat\b|\bagain\b|दोहरा|फिर से|दोबारा|மீண்டும்|திரும்ப",
@@ -80,26 +81,34 @@ class SessionState:
 
 @dataclass
 class Plan:
-    """The agent's decision. `reply` None means: generate an answer from the chunks."""
+    """The agent's decision. `reply` None means: generate an answer from the chunks.
+
+    A reply is a list of (text, localized) pieces, because a guided step mixes a phrase
+    written in the user's language with a step quoted from an English manual.
+    """
 
     route: str
     question: str
     language: str
-    reply: str | None = None
-    localized: bool = False  # `reply` is already in `language` rather than English
+    reply: list[tuple[str, bool]] | None = None
     chunks: list[Chunk] = field(default_factory=list)
     context: str = ""
     sources: list[str] = field(default_factory=list)
     issues: list[str] = field(default_factory=list)  # ids of the manual sections used
+    links: list[dict[str, str]] = field(default_factory=list)  # pages of the official manual
 
-    def sentences(self) -> Iterator[str]:
-        """The reply, translated one sentence at a time.
-
-        Lazily, so the first sentence is being spoken while the second is translated:
-        translation costs over a second per sentence on a CPU.
-        """
-        for sentence in llm.split_sentences(self.reply or ""):
-            yield sentence if self.localized else localize(sentence, self.language)
+    def sentences(self, backend: str = "extractive") -> Iterator[str]:
+        """The reply in the user's language, or in the manual's English when no language
+        model is there to translate it. Never a guess at a translation."""
+        noticed = False
+        for text, localized in self.reply or []:
+            translated = None
+            if not localized and self.language != "en":
+                translated = llm.translate(text, self.language, backend)
+                if translated is None and not noticed:
+                    noticed = True
+                    yield from llm.split_sentences(phrase("english_only", self.language))
+            yield from llm.split_sentences(translated or text)
 
     @property
     def text(self) -> str | None:
@@ -108,7 +117,7 @@ class Plan:
 
 class TurnState(TypedDict, total=False):
     question: str  # as heard
-    english: str  # translated and rewritten; what the rules read
+    english: str  # with English keywords, or translated, and rewritten; what the rules read
     language: str
     session: SessionState
     history: llm.History
@@ -117,10 +126,12 @@ class TurnState(TypedDict, total=False):
     chunks: list[Chunk]
     attempt: int
     structured: bool
-    text: str | None  # English unless `localized`
+    text: str | list[tuple[str, bool]] | None  # a plain string is English manual text
     localized: bool
     sources: list[str]
     used: list[str]
+    links: list[dict[str, str]]
+    backend: str
 
 
 class Agent:
@@ -152,12 +163,12 @@ class Agent:
         question: str,
         session: SessionState | None = None,
         history: llm.History | None = None,
-        structured: bool = True,
+        backend: str = "extractive",
         attempt: int = 0,
         language: str | None = None,
     ) -> Plan:
-        """`structured`: compose search answers from manual fields instead of leaving them
-        to a language model. `attempt` > 0 retrieves more widely."""
+        """With the extractive backend, search answers are composed from manual fields
+        instead of being left to a language model. `attempt` > 0 retrieves more widely."""
         session = session if session is not None else SessionState()
         state = self._app.invoke(
             {
@@ -166,31 +177,44 @@ class Agent:
                 "session": session,
                 "history": history or [],
                 "attempt": attempt,
-                "structured": structured,
+                "structured": backend == "extractive",
+                "backend": backend,
             }
         )
         language = state["language"]
         chunks = state.get("chunks", []) if state["route"] == "search" else []
+        reply = state.get("text")
+        if isinstance(reply, str):
+            reply = [(reply, state.get("localized", False))]
+        used = state.get("used") or [c.section for c in chunks if c.section]
         return Plan(
             route=state["route"],
             # A follow-up is generated from its rewritten form. Other languages keep the
             # user's words, because the prompt takes the reply language from them.
             question=state["english"] if language == "en" else question,
             language=language,
-            reply=state.get("text"),
-            localized=state.get("localized", False),
+            reply=reply,
             chunks=chunks,
             context=render_context(chunks),
             sources=state.get("sources") or sorted({c.source for c in chunks}),
-            issues=state.get("used") or [c.section for c in chunks if c.section],
+            issues=used,
+            # A composed answer cites the sections it used. A generated one may draw on any
+            # passage it was shown, so it cites the best match only.
+            links=state.get("links")
+            or [self.graph.issues[i].link() for i in (used if reply else used[:1])],
         )
 
     # -- nodes ----------------------------------------------------------------
 
     def _understand(self, s: TurnState) -> TurnState:
         session, question = s["session"], s["question"]
-        english = to_english(question, detect_text_language(question))
+        english = gloss(question)
         mentions = self.graph.link(english)
+        if s["language"] != "en" and not mentions.issues and session.step is None:
+            # For searching only. A bad translation here costs a wrong passage, which the
+            # checks downstream still see; it is never spoken.
+            english = llm.translate(question, "en", s["backend"]) or english
+            mentions = self.graph.link(english)
 
         if session.pending and mentions.category and not mentions.issues:
             # "Which device?" -> "the washing machine": resume the parked question.
@@ -225,7 +249,8 @@ class Agent:
         if m.ambiguous and not _SHARED.search(text):
             return {"route": "clarify"}
         if m.issues:
-            return {"route": "guide" if _GUIDE.search(text) else "lookup"}
+            wants_steps = _GUIDE.search(text) and m.issues[0].steps
+            return {"route": "guide" if wants_steps else "lookup"}
         if m.parts and _WHICH_CODES.search(text):
             return {"route": "lookup"}
         return {"route": "search"}
@@ -245,9 +270,16 @@ class Agent:
             session.step = None
             return {"text": phrase("guide_done", language), "localized": True}
         head = phrase("guide_step", language).format(n=session.step + 1, total=len(issue.steps))
-        body = localize(issue.steps[session.step], language)
-        text = f"{head} {body} {phrase('guide_prompt', language)}"
-        return {"text": text, "localized": True, "sources": [issue.source], "used": [issue.id]}
+        return {
+            "text": [
+                (head, True),
+                (issue.steps[session.step], False),
+                (phrase("guide_prompt", language), True),
+            ],
+            "sources": [issue.source],
+            "used": [issue.id],
+            "links": [issue.link(session.step)],
+        }
 
     def _ticket(self, s: TurnState) -> TurnState:
         session = s["session"]
@@ -257,17 +289,17 @@ class Agent:
         session.focus = issue
         number = self.tickets.create(issue, s["question"], s["language"])
         text = phrase("ticket_created", s["language"]).format(
-            number=number, fault=issue.code or localize(issue.title, s["language"])
+            number=number, fault=issue.code or issue.title
         )
         return {"text": text, "localized": True, "sources": [issue.source], "used": [issue.id]}
 
     def _clarify(self, s: TurnState) -> TurnState:
         s["session"].pending = s["english"]
-        names = sorted({self.graph.category_of(i) for i in s["mentions"].issues})
-        code = s["mentions"].issues[0].code
-        return {
-            "text": f"{code} exists on more than one device. Is it the {' or the '.join(names)}?"
-        }
+        language = s["language"]
+        categories = sorted({self.graph.category_of(i) for i in s["mentions"].issues})
+        names = OR[language].join(device_name(c, language) for c in categories)
+        text = phrase("clarify", language).format(code=s["mentions"].issues[0].code, names=names)
+        return {"text": text, "localized": True}
 
     def _lookup(self, s: TurnState) -> TurnState:
         text, m = s["english"].lower(), s["mentions"]
@@ -317,7 +349,7 @@ class Agent:
         update: TurnState = {"chunks": chunks}
         if issue and self._relevant(s, chunks):
             s["session"].focus, s["session"].step = issue, None
-            if _GUIDE.search(s["english"].lower()):
+            if issue.steps and _GUIDE.search(s["english"].lower()):
                 s["session"].step = 0
                 return {**update, **self._guide({**s, "mentions": Mentions()}), "route": "guide"}
             if s["structured"]:
@@ -334,7 +366,9 @@ class Agent:
         """
         if not chunks or not (s["structured"] and chunks[0].section):
             return bool(chunks)
-        return self.kb.similarity(s["english"]) >= settings.min_similarity
+        untranslated = detect_text_language(s["english"]) != "en"
+        floor = settings.min_similarity_indic if untranslated else settings.min_similarity
+        return self.kb.similarity(s["english"]) >= floor
 
     def _grade(self, s: TurnState) -> str:
         if s["route"] != "search" or s.get("text") or self._relevant(s, s["chunks"]):
@@ -405,107 +439,18 @@ def supported(sentence: str, context: str) -> bool:
     """
     if llm.is_refusal(sentence):
         return True
-    said, known = _numbers(sentence), _numbers(context)
+    said, known = numbers_in(sentence), numbers_in(context)
     if said - known:
         return False
     if detect_text_language(sentence) != "en":
         return True
-    words = {_stem(w) for w in llm._content_words(sentence) if w not in _NUMBER_VALUES}
+    words = {_stem(w) for w in llm._content_words(sentence) if w not in NUMBER_VALUES}
     have = {_stem(w) for w in llm._content_words(context)}
     return not words or len(words & have) / len(words) >= 0.5
 
 
-_UNITS = [
-    "zero",
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-    "ten",
-    "eleven",
-    "twelve",
-    "thirteen",
-    "fourteen",
-    "fifteen",
-    "sixteen",
-    "seventeen",
-    "eighteen",
-    "nineteen",
-]
-_TENS = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
-_NUMBER_VALUES = {w: i for i, w in enumerate(_UNITS)} | {
-    w: 10 * i for i, w in enumerate(_TENS, start=2)
-}
-
-
-def _numbers(text: str) -> set[str]:
-    """Codes and numbers, with spelled-out numbers as digits.
-
-    The prompt asks for speakable prose, so a correct answer says "sixty ohms" where the
-    manual says "60 ohms". "One" is skipped: it is a pronoun more often than a quantity.
-    """
-    found = {t.lower() for t in re.findall(r"[A-Za-z]*\d+", text)}
-    run: list[str] = []
-    # The trailing "" closes a run that reaches the end of the text.
-    for word in [*re.findall(r"[a-z]+|[^\sa-z-]", text.lower()), ""]:
-        if word in _NUMBER_VALUES or word in _SCALES or (word == "and" and run):
-            run.append(word)
-            continue
-        while run and run[-1] == "and":
-            run.pop()
-        if run and run != ["one"]:
-            found |= {str(value) for value in _spoken_values(run)}
-        run = []
-    return found
-
-
-_SCALES = {"hundred": 100, "thousand": 1000}
-
-
-def _spoken_values(words: list[str]) -> list[int]:
-    """["five", "hundred", "and", "ten"] -> [510]; ["fifteen", "and", "sixty"] -> [15, 60]."""
-    values, total, current, scaled = [], 0, None, False
-    for word in words:
-        if word in _SCALES:
-            total, current, scaled = total + (current or 1) * _SCALES[word], None, True
-        elif word != "and":
-            value = _NUMBER_VALUES[word]
-            if current is None:
-                current = value
-            elif current >= 20 and current % 10 == 0 and value < 10:
-                current += value
-            else:  # a second number, not a continuation of the first
-                values.append(total + current)
-                total, current, scaled = 0, value, False
-    if current is not None or scaled:
-        values.append(total + (current or 0))
-    return values
-
-
 def _stem(word: str) -> str:
     return word[:5]
-
-
-def to_english(text: str, language: str) -> str:
-    if language == "en":
-        return text
-    from .translate import translate
-
-    return translate(text, language, "en")
-
-
-def localize(text: str, language: str) -> str:
-    """Sentence by sentence: NLLB drops clauses when given a paragraph."""
-    if language == "en":
-        return text
-    from .translate import translate
-
-    return " ".join(translate(s, "en", language) for s in llm._SENTENCE_END.split(text) if s)
 
 
 def render_context(chunks: list[Chunk]) -> str:

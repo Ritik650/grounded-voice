@@ -11,6 +11,8 @@ Language is decided twice, by different means, and the two must not be confused:
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import dataclass
 
 
@@ -19,14 +21,13 @@ class Language:
     code: str
     name: str
     bcp47: str  # Sarvam's language codes
-    nllb: str  # NLLB-200's language codes
     script: tuple[int, int]  # Unicode block
 
 
 LANGUAGES = {
-    "en": Language("en", "English", "en-IN", "eng_Latn", (0x0041, 0x007A)),
-    "hi": Language("hi", "Hindi", "hi-IN", "hin_Deva", (0x0900, 0x097F)),
-    "ta": Language("ta", "Tamil", "ta-IN", "tam_Taml", (0x0B80, 0x0BFF)),
+    "en": Language("en", "English", "en-IN", (0x0041, 0x007A)),
+    "hi": Language("hi", "Hindi", "hi-IN", (0x0900, 0x097F)),
+    "ta": Language("ta", "Tamil", "ta-IN", (0x0B80, 0x0BFF)),
 }
 
 # Fixed phrases are written by hand, not machine translated: they are the lines spoken
@@ -36,6 +37,23 @@ PHRASES = {
         "en": "I don't have that in my knowledge base.",
         "hi": "यह जानकारी मेरे पास नहीं है।",
         "ta": "அந்தத் தகவல் என்னிடம் இல்லை.",
+    },
+    # Said before an English answer when no language model is configured. Repair steps are
+    # never machine-translated offline: a wrong word there can damage a unit or a person.
+    "english_only": {
+        "en": "Here is what the manual says.",
+        "hi": "मैनुअल का जवाब अंग्रेज़ी में है। कृपया इसे स्क्रीन पर पढ़िए।",
+        "ta": "கையேட்டின் பதில் ஆங்கிலத்தில் உள்ளது. திரையில் படிக்கவும்.",
+    },
+    "service_busy": {
+        "en": "I could not reach the answering service. Please ask again in a moment.",
+        "hi": "अभी जवाब देने वाली सेवा से संपर्क नहीं हो पाया। कृपया थोड़ी देर में फिर पूछिए।",
+        "ta": "பதில் சேவையைத் தொடர்புகொள்ள முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் கேளுங்கள்.",
+    },
+    "clarify": {
+        "en": "{code} exists on more than one device. Is it the {names}?",
+        "hi": "{code} एक से ज़्यादा डिवाइस पर आता है। आपका डिवाइस कौन सा है, {names}?",
+        "ta": "{code} ஒன்றுக்கு மேற்பட்ட சாதனங்களில் உள்ளது. உங்கள் சாதனம் எது, {names}?",
     },
     "repeat": {
         "en": "Sorry, I didn't catch that. Could you repeat it?",
@@ -78,6 +96,46 @@ PHRASES = {
         "ta": "எந்தப் பிரச்சனைக்கு டிக்கெட் வேண்டும்? முதலில் பிழைக் குறியீட்டைச் சொல்லுங்கள்.",
     },
 }
+
+
+DEVICE_NAMES = {
+    "air conditioner": {"hi": "एसी", "ta": "ஏசி"},
+    "washer": {"hi": "वॉशिंग मशीन", "ta": "வாஷிங் மெஷின்"},
+    "router": {"hi": "राउटर", "ta": "ரூட்டர்"},
+}
+OR = {"en": " or the ", "hi": " या ", "ta": " அல்லது "}
+
+# The words routing depends on, by hand. This is vocabulary, not translation: it lets the
+# rules see "which device" and "which part", and nothing here is ever spoken or shown.
+# Stems, because Hindi and Tamil inflect at the end of the word.
+GLOSSARY = {
+    r"एसी|ए\.? ?सी\b|एयर ?कंडीशनर|एयर ?कंडिशनर|ஏசி|ஏ\.? ?சி\b|ஏர் ?கண்டிஷன": "air conditioner",
+    r"व[ॉा]शिंग ?मशीन|कपड़े धोने|வாஷிங் ?மெஷின|வாஷிங் ?மெஷி|சலவை இயந்திர": "washer",
+    r"राउटर|रूटर|वाई-?फ़?ाई|वाईफाई|ரூட்டர|ரவுட்டர|வைஃ?பை": "router",
+    r"पार्ट|पुर्ज|பாகம|பாகத்த|உதிரி": "part",
+    r"क्यों|कारण|वजह|ஏன்|காரண": "why",
+    r"स्टेप|चरण|कैसे ठीक|ठीक कैसे|படிப்படி|எப்படி சரி|சரிசெய்வது எப்படி": "steps",
+    r"टिकट|शिकायत दर्ज|டிக்கெட|புகார்": "create a ticket",
+    r"इंडोर|இன்டோர்|உட்புற": "indoor",
+    r"आउटडोर|அவுட்டோர்|வெளிப்புற": "outdoor",
+}
+
+
+def gloss(text: str) -> str:
+    """`text`, with English keywords appended for the routing words it contains."""
+    if detect_text_language(text) == "en":
+        return text
+    text = unicodedata.normalize("NFC", text)
+    words = [
+        word
+        for pattern, word in GLOSSARY.items()
+        if re.search(unicodedata.normalize("NFC", pattern), text)
+    ]
+    return f"{text} ({', '.join(words)})" if words else text
+
+
+def device_name(category: str, language: str) -> str:
+    return DEVICE_NAMES.get(category, {}).get(language, category)
 
 
 def detect_text_language(text: str) -> str:

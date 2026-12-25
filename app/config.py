@@ -26,12 +26,21 @@ class Settings(BaseSettings):
     asr_engine: str = "whisper"  # whisper (local) | sarvam (hosted, needs a key)
     asr_model_size: str = "small"  # must be multilingual unless asr_language is "en"
     # Confident English skips the multilingual model: a tiny model identifies the language
-    # and base.en transcribes, in about a third of the time. On 60 FLEURS clips per
-    # language, cut to 3 s, tiny was at least 0.99 sure of real English and never above 0.93 when it
-    # mistook Hindi or Tamil for it, hence the threshold. "" disables the fast path.
+    # and base.en transcribes, in about a third of the time. On 100 FLEURS clips per
+    # language cut to 3 s, 0.995 kept 99 English clips on the fast path and let no Hindi or
+    # Tamil through; 0.97 let 2 Tamil clips through. On 2 s of speech it is less reliable
+    # (2 Hindi and 4 Tamil through), so detection waits for 3 s when the user talks that
+    # long. "" disables the fast path.
     asr_english_model: str = "base.en"
     asr_router_model: str = "tiny"
-    asr_router_threshold: float = 0.97
+    asr_router_threshold: float = 0.995
+    asr_router_seconds: float = 3.0
+    # Whisper always encodes 30 s, however short the question. The English model gets 20 s:
+    # on 120 LibriSpeech clips under 6 s that was 30% faster at the same WER (4.3 against
+    # 4.6). Do not go lower. At 12 s real voices sent it into repetition loops (WER 16), which
+    # synthesised speech did not show.
+    asr_english_window_s: int = 20
+    asr_threads: int = 0  # 0: half the logical cores, at most 8
     asr_device: str = "cpu"
     asr_compute_type: str = "int8"
     asr_beam_size: int = 1  # greedy; beam=5 roughly doubles latency for ~1% WER
@@ -51,6 +60,11 @@ class Settings(BaseSettings):
     vad_threshold: float = 0.5
     vad_min_speech_ms: int = 250  # ignore lip smacks / door clicks
     vad_min_silence_ms: int = 600  # end-of-utterance hangover
+    # Recognition starts this far into a pause, before it is known to be the end. If the user
+    # goes on talking the work is thrown away. Hosted recognition waits longer, because every
+    # discarded attempt is a paid call. 0 disables it.
+    asr_early_ms: int = 160
+    asr_early_hosted_ms: int = 288
     vad_speech_pad_ms: int = 200  # pre-roll kept before speech onset
     vad_max_utterance_ms: int = 20_000  # hard cut so a hot mic can't buffer forever
 
@@ -68,6 +82,9 @@ class Settings(BaseSettings):
     # Below this best-passage cosine the assistant says it does not know. Calibrated on
     # the development questions in eval/ -- E5 cosines sit in a narrow, high band.
     min_similarity: float = 0.84
+    # Hindi and Tamil questions searched as they are, against English passages, score lower.
+    # Set on eight development questions, so treat it as a rough starting point.
+    min_similarity_indic: float = 0.81
     tickets_path: Path = DATA_DIR / "tickets.jsonl"
 
     # Logs the transcript and the retrieved chunks with scores for every query, so a
@@ -107,9 +124,6 @@ class Settings(BaseSettings):
     # 0 disables memory entirely.
     conversation_memory_turns: int = 3
 
-    # Used by the extractive backend only -- see app/translate.py.
-    translation_model: str = "JustFrederik/nllb-200-distilled-600M-ct2-int8"
-
     # --- Sarvam (optional, hosted Indian-language speech) ----------------------
     sarvam_api_key: str = ""
     sarvam_stt_model: str = "saaras:v4"
@@ -122,6 +136,7 @@ class Settings(BaseSettings):
     piper_voice_hi: str = "hi_IN-rohan-medium"
     piper_voice_ta: str = "ta_IN-google-medium"
     tts_chunk_ms: int = 200  # size of audio frames streamed back to the browser
+    tts_threads: int = 0  # 0: half the logical cores, at most 6
     tts_length_scale: float = 1.0  # <1 speaks faster, shortening time-to-last-audio
 
     # --- Paths ---------------------------------------------------------------
