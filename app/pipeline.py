@@ -17,11 +17,11 @@ from pathlib import Path
 import numpy as np
 
 from . import llm
-from .agent import Agent, Plan, SessionState, supported
+from .agent import Agent, Plan, SessionState
 from .asr import ASR, Transcript, build_asr
 from .audio import load_audio
 from .config import settings
-from .language import phrase
+from .language import is_phrase, phrase
 from .manuals import ManualGraph
 from .metrics import END_TO_END, Trace, registry
 from .preprocess import preprocess
@@ -180,14 +180,22 @@ class VoiceAssistant:
         for attempt in range(2):
             spoken = False
             for sentence in llm.stream_sentences(
-                plan.question, plan.context, backend=self.llm_backend, history=history
+                plan.question,
+                plan.context,
+                backend=self.llm_backend,
+                history=history,
+                fallback=plan.fallback,
             ):
-                if not supported(sentence, plan.context):
+                trusted = is_phrase("service_busy", sentence) or is_phrase("english_only", sentence)
+                if not trusted and not plan.accepts(sentence):
                     log.info("Unsupported sentence dropped: %r", sentence)
                     break
                 spoken = True
                 yield sentence
             if spoken:
+                return
+            if plan.draft:
+                yield from plan.fallback(self.llm_backend)
                 return
             if attempt == 0:
                 retry = self.plan(plan.question, trace, history, state, attempt=1)

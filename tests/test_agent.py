@@ -9,7 +9,7 @@ from app.agent import Agent, SessionState, supported
 from app.config import settings
 from app.language import phrase
 from app.manuals import ManualGraph
-from app.quantities import numbers_in
+from app.quantities import latin_codes, numbers_in
 from app.rag import KnowledgeBase
 
 
@@ -290,3 +290,100 @@ def test_hallucinated_answer_is_never_spoken(assistant, monkeypatch):
     assert spoken == {phrase("no_context")}
     assert Liar.calls == 2, "expected one wider retry before refusing"
     llm.get_llm.cache_clear()
+
+
+# -- a language model wording the graph's answers ------------------------------------
+
+
+@pytest.fixture
+def ask_model(manuals_kb, monkeypatch):
+    """Ask about E7 with a hosted model that says `text`, or fails when it is None."""
+    from app.metrics import Trace
+    from app.pipeline import VoiceAssistant
+
+    def ask(text: str | None) -> str:
+        class Model:
+            name = "model"
+
+            def stream(self, *args, **kwargs):
+                if text is None:
+                    raise ConnectionError("429")
+                yield text
+
+        monkeypatch.setitem(llm.BACKENDS, "model", Model)
+        llm.get_llm.cache_clear()
+        va = VoiceAssistant(asr=object(), kb=manuals_kb, tts=object(), llm_backend="model")
+        plan = va.plan("What does error E7 mean on a Daikin air conditioner?", Trace())
+        assert plan.route == "lookup" and plan.reply is None
+        return " ".join(va.sentences(plan, Trace()))
+
+    yield ask
+    llm.get_llm.cache_clear()
+
+
+def test_the_model_words_the_answer(ask_model):
+    assert ask_model("It is an outdoor fan motor lock.") == "It is an outdoor fan motor lock."
+
+
+@pytest.mark.parametrize("said", ["Replace the 900 ohm flux gate.", phrase("no_context"), None])
+def test_the_manuals_own_answer_replaces_a_bad_or_failed_one(ask_model, said):
+    spoken = ask_model(said)
+    assert "flux" not in spoken and "outdoor fan motor lock" in spoken
+
+
+def test_held_out_template_is_valid(graph):
+    from eval.held_out import QUESTIONS, problems
+
+    lines = QUESTIONS.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 30
+    assert problems(lines, set(graph.issues)) == []
+    assert problems(['{"id": "a", "question": "q", "gold": ["nope.md#E7"]}'], set(graph.issues))
+
+
+@pytest.mark.parametrize(
+    ("question", "language"),
+    [
+        ("What does error eight sat mean?", "en"),
+        ("एसी पर एचात एरर का क्या मतलब है", "hi"),
+        ("பிழைக் குறியீடு ஈசவரன் என்றால் என்ன?", "ta"),
+    ],
+)
+def test_a_misheard_code_is_asked_for_again(agent, question, language):
+    session = SessionState()
+    agent.plan("What does E7 mean on the Daikin?", session)  # must not answer about E7 again
+    plan = agent.plan(question, session, language=language)
+    assert plan.route == "clarify" and plan.text == phrase("repeat", language)
+
+
+def test_repair_steps_are_not_started_for_a_device_nobody_named(agent):
+    assert agent.plan("How do I fix a cracked phone screen?").route != "guide"
+    assert agent.plan("How do I fix the washer, it will not drain?").route == "guide"
+
+
+@pytest.mark.parametrize(
+    ("heard", "code"),
+    [
+        ("डायकिन एसी पर ई 7 एरर का क्या मतलब है?", "E7"),
+        ("एसी में यू 4 एरर आ रहा है", "U4"),
+        ("वॉशर पर एफ 36 दिख रहा है।", "F36"),
+        ("वॉशर पर एफ जीरो तीन दिख रहा है", "F03"),
+        ("एसी पर ई सेवन एरर", "E7"),
+        ("டைகின் ஏசியில் 'ஈ ஏழு பிழை' என்றால் என்ன?", "E7"),
+        ("ஏசியில் யூ 4 பிழை காட்டுகிறது.", "U4"),
+    ],
+)
+def test_codes_spelled_out_by_the_recogniser_are_looked_up(agent, heard, code):
+    plan = agent.plan(heard)
+    assert plan.route == "lookup"
+    assert [i.split("#")[1] for i in plan.issues] == [code]
+
+
+def test_ordinary_hindi_and_tamil_is_not_read_as_codes():
+    for text in ("एसी 5 साल पुराना है", "मैं 2 दिन से", "ஏசி 5 ஆண்டுகள்", "दो मिनट रुकिए", "राउटर के पीछे"):
+        assert latin_codes(text) == text
+
+
+def test_a_code_spelled_out_in_an_answer_is_still_checked():
+    context = "E8: Input overcurrent. The outdoor unit draws too much current."
+    assert supported("ஈ எட்டு பிழை என்பது உள்ளீடு அதிக மின்னோட்டம் ஆகும்.", context)
+    assert not supported("ஈ ஏழு பிழை என்பது உள்ளீடு அதிக மின்னோட்டம் ஆகும்.", context)

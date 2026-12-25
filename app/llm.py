@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import cache, lru_cache
 
@@ -30,6 +30,8 @@ log = logging.getLogger(__name__)
 SYSTEM_PROMPT = (
     "You are a voice assistant. You are speaking out loud, so:\n"
     "- Answer ONLY from the provided context. Never guess.\n"
+    "- When the user describes a symptom, a fault in the context with that symptom is the "
+    "answer: name it and say what the manual says to check first.\n"
     f"- Be brief: at most {settings.llm_max_words} words, ideally one or two sentences.\n"
     "- Write plain spoken prose. No markdown, no bullet points, no numbered lists, "
     "no emoji, no citation brackets -- all of it gets read aloud literally.\n"
@@ -310,7 +312,10 @@ class GeminiBackend:
         if not settings.gemini_api_key:
             raise RuntimeError("GEMINI_API_KEY is not set (LLM_BACKEND=gemini).")
 
-        self._client = genai.Client(api_key=settings.gemini_api_key)
+        self._client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options={"timeout": settings.gemini_timeout_s * 1000},
+        )
         self.model = settings.gemini_model
         self._config = self._build_config()
 
@@ -460,10 +465,16 @@ def answer(
         if isinstance(llm, ExtractiveBackend):
             raise
         log.warning("%s", _fallback_reason(llm, exc))
-        return speakable(_offline(question, context))
+        return speakable(offline_reply(question, context))
 
 
-def _iter_tokens(llm, question: str, context: str, history: History | None = None) -> Iterator[str]:
+def _iter_tokens(
+    llm,
+    question: str,
+    context: str,
+    history: History | None = None,
+    fallback: Callable[[], Iterator[str]] | None = None,
+) -> Iterator[str]:
     """Token stream with a per-turn safety net.
 
     Free-tier Gemini has a low requests-per-minute ceiling, so a 429 mid-conversation
@@ -487,10 +498,10 @@ def _iter_tokens(llm, question: str, context: str, history: History | None = Non
             log.warning("%s -- reply truncated (already speaking)", _fallback_reason(llm, exc))
             return
         log.warning("%s", _fallback_reason(llm, exc))
-        yield _offline(question, context)
+        yield " ".join(fallback()) if fallback else offline_reply(question, context)
 
 
-def _offline(question: str, context: str) -> str:
+def offline_reply(question: str, context: str) -> str:
     """What to say when the hosted model failed. It is honest about it where the extractive
     backend has nothing to offer, instead of claiming the manual lacks the answer."""
     language = detect_text_language(question)
@@ -500,7 +511,11 @@ def _offline(question: str, context: str) -> str:
 
 
 def stream_sentences(
-    question: str, context: str, backend: str | None = None, history: History | None = None
+    question: str,
+    context: str,
+    backend: str | None = None,
+    history: History | None = None,
+    fallback: Callable[[], Iterator[str]] | None = None,
 ) -> Iterator[str]:
     """Regroup the token stream into whole sentences.
 
@@ -510,7 +525,7 @@ def stream_sentences(
     natural, and they arrive fast enough to keep the latency win.
     """
     buffer = ""
-    for token in _iter_tokens(get_llm(backend), question, context, history):
+    for token in _iter_tokens(get_llm(backend), question, context, history, fallback):
         buffer += token
         while True:
             match = _SENTENCE_END.search(buffer)

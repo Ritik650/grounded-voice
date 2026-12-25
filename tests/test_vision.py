@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from app.config import settings
+from app.language import detect_text_language, gloss
 from app.manuals import ManualGraph
 from app.vision import _to_question, read_photo
 
@@ -78,3 +80,39 @@ def test_photo_turn_over_the_websocket(assistant, graph, monkeypatch):
         assert _drain(ws)[-1][0] == "error", "a bad upload must not close the session"
     reply = next(e for kind, e in events if kind == "reply")
     assert "F03" in reply["text"] and reply["route"] == "lookup"
+
+
+@pytest.mark.parametrize("wrap", [lambda body: body, lambda body: [body]])
+def test_gemini_reading_survives_a_closed_client_and_a_list(graph, monkeypatch, wrap):
+    """Both happened against the live service: the client was collected, and so closed,
+    before its request was sent, and the reply came back as a one-item list."""
+    genai = pytest.importorskip("google.genai")
+    closed = []
+
+    class Client:
+        def __init__(self, **options):
+            self.models = Models()
+
+        def __del__(self):
+            closed.append(True)
+
+    class Models:
+        def generate_content(self, **kwargs):
+            assert not closed, "the client was closed before the request"
+            body = {"text": "DAIKIN U4", "scene": "An air conditioner display."}
+            return type("Response", (), {"text": json.dumps(wrap(body))})
+
+    monkeypatch.setattr(genai, "Client", Client)
+    monkeypatch.setattr(settings, "gemini_api_key", "test")
+    image = Image.new("RGB", (64, 64))
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    assert "U4" in read_photo(buffer.getvalue(), graph).question
+
+
+@pytest.mark.parametrize("language", ["en", "hi", "ta"])
+def test_photo_is_asked_about_in_the_conversations_language(graph, language):
+    question = _to_question("DAIKIN ERROR U4", "", graph, language).question
+    assert detect_text_language(question) == language
+    found = graph.link(gloss(question))
+    assert [i.code for i in found.issues] == ["U4"] and found.category == "air conditioner"

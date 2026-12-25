@@ -227,6 +227,8 @@ WARMUP_TEXT = {"en": "Ready.", "hi": "तैयार।", "ta": "தயார�
 
 def _build_engine(name: str, language: str = "en"):
     path = settings.piper_path(language)
+    if name == "sarvam" and language == "en":
+        name = "auto"  # the local English voice is good, and starts sooner
     if name == "sarvam":
         try:
             return SarvamEngine(language)

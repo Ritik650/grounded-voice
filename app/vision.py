@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from .config import settings
+from .language import device_name, phrase
 from .manuals import ManualGraph
 
 log = logging.getLogger(__name__)
@@ -41,7 +42,7 @@ class Sighting:
     seen: str  # raw reading, shown to the user so a misread is obvious
 
 
-def read_photo(data: bytes, graph: ManualGraph) -> Sighting:
+def read_photo(data: bytes, graph: ManualGraph, language: str = "en") -> Sighting:
     image = _open(data)
     text = scene = ""
     if settings.gemini_api_key:
@@ -51,10 +52,10 @@ def read_photo(data: bytes, graph: ManualGraph) -> Sighting:
             log.warning("Gemini vision failed (%s); using local OCR.", type(exc).__name__)
     if not text and not scene:
         text = _ocr(image)
-    return _to_question(text, scene, graph)
+    return _to_question(text, scene, graph, language)
 
 
-def _to_question(text: str, scene: str, graph: ManualGraph) -> Sighting:
+def _to_question(text: str, scene: str, graph: ManualGraph, language: str = "en") -> Sighting:
     # OCR often drops the space in "ERROR E7".
     text = re.sub(r"(error|code|fault)(?=[A-Z]\d)", r"\1 ", text, flags=re.IGNORECASE)
     seen = " ".join(f"{scene} {text}".split())
@@ -63,8 +64,10 @@ def _to_question(text: str, scene: str, graph: ManualGraph) -> Sighting:
         return Sighting(f"{found.other_brand} device: {seen}", seen)
     codes = [i.code for i in found.issues if i.code] or found.unknown_codes
     if codes:
-        device = f" on the {found.category}" if found.category else ""
-        return Sighting(f"What does {codes[0]} mean{device}?", seen)
+        # Asked in the language of the conversation, because the answer follows the question.
+        key = "photo_question" if found.category else "photo_question_no_device"
+        device = device_name(found.category, language) if found.category else ""
+        return Sighting(phrase(key, language).format(code=codes[0], device=device), seen)
     return Sighting(scene, seen)
 
 
@@ -102,10 +105,17 @@ def _gemini(image) -> tuple[str, str]:
 
     buffer = io.BytesIO()
     image.save(buffer, "JPEG", quality=85)
-    response = genai.Client(api_key=settings.gemini_api_key).models.generate_content(
+    # Held in a variable on purpose: a client nobody refers to is closed before it is used.
+    client = genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options={"timeout": settings.gemini_timeout_s * 1000},
+    )
+    response = client.models.generate_content(
         model=settings.gemini_model,
         contents=[types.Part.from_bytes(data=buffer.getvalue(), mime_type="image/jpeg"), PROMPT],
         config=types.GenerateContentConfig(response_mime_type="application/json"),
     )
     body = json.loads(response.text)
+    if isinstance(body, list):  # one entry per device, whatever the prompt says
+        body = body[0]
     return str(body.get("text", "")), str(body.get("scene", ""))

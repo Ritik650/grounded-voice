@@ -1,6 +1,6 @@
 """Retrieval and answer quality on the technician question set, one row per method.
 
-    python -m eval.rag_eval --json eval/reports/rag.json
+    python -m eval.rag_eval --json eval/reports/rag-offline.json
     python -m eval.rag_eval --calibrate          # threshold sweep, development split only
 
 Every method shares the knowledge base, the refusal threshold and the answer composer, so
@@ -121,7 +121,7 @@ def main() -> int:
     kb = KnowledgeBase()
     kb.ingest_directory()
     agent = Agent(kb, Path(tempfile.mkdtemp()) / "tickets.jsonl")
-    agent.plan("वॉशिंग मशीन")  # load the translator before anything is timed
+    agent.plan("वॉशिंग मशीन")  # load the models before anything is timed
     if args.calibrate:
         calibrate(kb, agent)
         return 0

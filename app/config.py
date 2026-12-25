@@ -112,6 +112,9 @@ class Settings(BaseSettings):
     # default alone. 3.6-flash and 3.5-flash-lite reject the parameter outright, so
     # it is dropped automatically on first use -- see GeminiBackend.stream.
     gemini_thinking_budget: int = 0
+    # Gemini once took 52 s to begin a reply. After this the manual's own text is used.
+    # The service rejects anything under 10.
+    gemini_timeout_s: int = 10
 
     ollama_host: str = "http://localhost:11434"
     ollama_model: str = "llama3.2:1b"

@@ -28,7 +28,7 @@ import logging
 import re
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Lock
 from typing import TypedDict
@@ -47,6 +47,13 @@ log = logging.getLogger(__name__)
 _TICKET = re.compile(
     r"\b(create|open|raise|log|make|book|file|register|generate)\b.{0,30}"
     r"\b(ticket|complaint|service (request|call|visit)|technician visit)\b"
+)
+# "What does error <something> mean?" where <something> is not a code: it was misheard, and
+# searching would explain whichever fault happens to be nearest.
+_MISHEARD_CODE = re.compile(
+    r"\b(error|code)( \S+){1,2} means?\b"
+    r"|(एरर|कोड)( \S+){0,2} का (क्या )?(मतलब|अर्थ)"
+    r"|(பிழை|குறியீடு|எரர்)( \S+){0,2} (என்றால்|அர்த்தம்|பொருள்)"
 )
 _GUIDE = re.compile(
     r"\b(walk me|guide me|step[- ]by[- ]step|steps?|troubleshoot|(help|how)\b.{0,25}\b"
@@ -96,6 +103,25 @@ class Plan:
     sources: list[str] = field(default_factory=list)
     issues: list[str] = field(default_factory=list)  # ids of the manual sections used
     links: list[dict[str, str]] = field(default_factory=list)  # pages of the official manual
+    # The answer composed from the manual's own fields, for when a language model that was
+    # to write this one fails or strays from the text.
+    draft: str | None = None
+
+    def accepts(self, sentence: str) -> bool:
+        """May this sentence, written by a language model, be spoken?
+
+        A lookup means the graph has already found the answer, so a model that says it is not
+        there is wrong: typically the user named a model number the passage does not repeat.
+        """
+        if self.route == "lookup" and self.draft and llm.is_refusal(sentence):
+            return False
+        return supported(sentence, self.context)
+
+    def fallback(self, backend: str = "extractive") -> Iterator[str]:
+        if self.draft:
+            yield from replace(self, reply=[(self.draft, False)]).sentences(backend)
+        else:
+            yield from llm.split_sentences(llm.offline_reply(self.question, self.context))
 
     def sentences(self, backend: str = "extractive") -> Iterator[str]:
         """The reply in the user's language, or in the manual's English when no language
@@ -128,6 +154,7 @@ class TurnState(TypedDict, total=False):
     structured: bool
     text: str | list[tuple[str, bool]] | None  # a plain string is English manual text
     localized: bool
+    draft: str | None
     sources: list[str]
     used: list[str]
     links: list[dict[str, str]]
@@ -187,6 +214,13 @@ class Agent:
         if isinstance(reply, str):
             reply = [(reply, state.get("localized", False))]
         used = state.get("used") or [c.section for c in chunks if c.section]
+        context, draft = render_context(chunks), state.get("draft")
+        if state["route"] == "lookup" and backend != "extractive" and used:
+            # The graph has found the answer; the model only words it. It sees the composed
+            # answer first, because no single section says what several have in common.
+            draft, reply = reply[0][0], None
+            texts = [draft, *(self.graph.issues[i].text for i in used)]
+            context = "\n\n".join(f"[{n}] (manual) {t}" for n, t in enumerate(texts, 1))
         return Plan(
             route=state["route"],
             # A follow-up is generated from its rewritten form. Other languages keep the
@@ -195,13 +229,17 @@ class Agent:
             language=language,
             reply=reply,
             chunks=chunks,
-            context=render_context(chunks),
+            context=context,
+            draft=draft,
             sources=state.get("sources") or sorted({c.source for c in chunks}),
             issues=used,
             # A composed answer cites the sections it used. A generated one may draw on any
             # passage it was shown, so it cites the best match only.
             links=state.get("links")
-            or [self.graph.issues[i].link() for i in (used if reply else used[:1])],
+            or [
+                self.graph.issues[i].link()
+                for i in (used if reply or state["route"] == "lookup" else used[:1])
+            ],
         )
 
     # -- nodes ----------------------------------------------------------------
@@ -253,6 +291,8 @@ class Agent:
             return {"route": "guide" if wants_steps else "lookup"}
         if m.parts and _WHICH_CODES.search(text):
             return {"route": "lookup"}
+        if _MISHEARD_CODE.search(s["question"].lower()):
+            return {"route": "clarify"}
         return {"route": "search"}
 
     def _guide(self, s: TurnState) -> TurnState:
@@ -294,6 +334,8 @@ class Agent:
         return {"text": text, "localized": True, "sources": [issue.source], "used": [issue.id]}
 
     def _clarify(self, s: TurnState) -> TurnState:
+        if not s["mentions"].issues:
+            return {"text": phrase("repeat", s["language"]), "localized": True}
         s["session"].pending = s["english"]
         language = s["language"]
         categories = sorted({self.graph.category_of(i) for i in s["mentions"].issues})
@@ -349,11 +391,13 @@ class Agent:
         update: TurnState = {"chunks": chunks}
         if issue and self._relevant(s, chunks):
             s["session"].focus, s["session"].step = issue, None
-            if issue.steps and _GUIDE.search(s["english"].lower()):
+            # Repair steps need the device to have been named. Similarity alone once answered
+            # "how do I fix a cracked phone screen" with the steps for resetting a router.
+            named = s["mentions"].category is not None
+            if named and issue.steps and _GUIDE.search(s["english"].lower()):
                 s["session"].step = 0
                 return {**update, **self._guide({**s, "mentions": Mentions()}), "route": "guide"}
-            if s["structured"]:
-                update["text"] = describe(issue, s["english"].lower())
+            update["text" if s["structured"] else "draft"] = describe(issue, s["english"].lower())
         return update
 
     def _relevant(self, s: TurnState, chunks: list[Chunk]) -> bool:

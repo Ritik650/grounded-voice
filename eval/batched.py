@@ -35,8 +35,8 @@ def transcribe_batch(asr: ASR, clips: list[np.ndarray], batch: int = 8) -> list[
             [pad_or_trim(whisper.feature_extractor(clips[i])[..., :-1]) for i in ids]
         )
         encoded = WhisperModel.encode(whisper, features)  # skip the one-clip cache
-        languages = []
-        for ranked in whisper.model.detect_language(encoded):
+        languages = [] if asr.multilingual else ["en"] * len(ids)
+        for ranked in whisper.model.detect_language(encoded) if asr.multilingual else ():
             probs = {token[2:-2]: p for token, p in ranked}
             languages.append(max(settings.languages, key=lambda code: probs.get(code, 0)))
         prompts = [

@@ -6,7 +6,7 @@
 
 Ask about a fault code out loud, in English, Hindi or Tamil, and hear an answer taken from the service manual. It walks you through a repair step by step, looks up parts, files service tickets, and reads codes from a photo.
 
-Runs offline on CPU. No API key required.
+English runs offline on a CPU with no API key. Hindi and Tamil need two hosted services to be usable: Sarvam for speech and Gemini to word the answer. Without them the assistant shows the manual's English text instead of translating repair steps.
 
 ```mermaid
 graph TD
@@ -17,20 +17,20 @@ graph TD
         Pre["Preprocess<br/>high-pass, loudness"]
         Route{"tiny Whisper:<br/>confident English?"}
         EN["base.en"]
-        ML["Whisper small<br/>Hindi, Tamil, unsure"]
+        ML["Sarvam, or Whisper small<br/>Hindi, Tamil, unsure"]
         Vision["Photo reader<br/>OCR or Gemini"]
         Agent["LangGraph agent"]
         Graph["Manual graph<br/>device, code, cause, part"]
         Search["Hybrid search<br/>multilingual E5 + BM25"]
         Tools["Guided steps, tickets"]
-        Check["Self-check<br/>each generated sentence"]
+        Check["Gemini words it,<br/>each sentence checked"]
         TTS["Piper or Sarvam<br/>one voice per language"]
 
         VAD --> Pre --> Route
         Route -->|yes| EN --> Agent
         Route -->|no| ML --> Agent
         Vision --> Agent
-        Agent --> Graph --> TTS
+        Agent --> Graph --> Check
         Agent --> Tools --> TTS
         Agent --> Search --> Check --> TTS
     end
@@ -44,7 +44,7 @@ graph TD
 
 ## What I built vs. what I used
 
-**Used (pretrained, off the shelf):** Whisper for ASR, Silero for VAD, Piper for TTS, multilingual-E5-small for embeddings, NLLB-200 for offline translation, RapidOCR for photos, LangGraph to run the agent. I did not train or fine-tune any of the models.
+**Used (pretrained, off the shelf):** Whisper for ASR, Silero for VAD, Piper for TTS, multilingual-E5-small for embeddings, RapidOCR for photos, LangGraph to run the agent. Optional hosted services: Sarvam for Hindi and Tamil speech, Gemini for wording answers and reading photos. I did not train or fine-tune any of the models.
 
 **Built:** the streaming system around them — the VAD state machine and endpointing, the WebSocket protocol and its concurrency model, barge-in (including the part the obvious implementation gets wrong, below), sentence-level LLM→TTS pipelining, language routing, hybrid retrieval, the manual graph and the agent's routing and self-check, the latency instrumentation, the evaluation harnesses, and the deployment.
 
@@ -54,16 +54,65 @@ graph TD
 
 All numbers below were produced by the harnesses in [eval/](eval) on the machine described under [Test machine](#test-machine). Raw reports are in [eval/reports/](eval/reports).
 
-### Speech recognition in three languages (FLEURS test, 100 clips each)
+### Speech recognition: every word error rate, with its dataset and clip count
 
-The language is detected, not given. Brackets are 95% bootstrap intervals.
+Lower is better. Brackets are 95% bootstrap intervals. "Offline" runs on your machine; "hosted" sends the audio to Sarvam.
 
-| Model | English WER | Hindi WER | Tamil WER | Hindi / Tamil CER | Language detected |
-|---|---|---|---|---|---|
-| small (default) | 6.4% [5.2, 7.7] | 65.6% [58.4, 74.2] | 80.6% [70.2, 96.6] | 30.6% / 28.6% | 98-100% |
-| large-v3-turbo | **4.4%** [3.4, 5.4] | **32.9%** [29.3, 36.5] | **66.7%** [63.4, 70.6] | 14.2% / 18.4% | 98-100% |
+**FLEURS test split, 100 clips per language** (16, 20 and 23 minutes). The language is detected, not given.
 
-Hindi and Tamil are the weak point. `small` is the default only because turbo takes about 13 s per question on this CPU. On a GPU, use turbo. Vowel signs are kept when scoring; Whisper's own basic normaliser deletes them, which makes Indic error rates look lower than they are.
+| Model | English WER | Hindi WER | Tamil WER | English / Hindi / Tamil CER |
+|---|---|---|---|---|
+| Offline: Whisper `small` (default) | 6.4% [5.2, 7.7] | 65.6% [58.4, 74.2] | 80.6% [70.2, 96.6] | 2.9% / 30.6% / 28.6% |
+| Offline: Whisper `large-v3-turbo` | 4.4% [3.4, 5.4] | 32.9% [29.3, 36.5] | 66.7% [63.4, 70.6] | 2.3% / 14.2% / 18.4% |
+| Offline: Whisper `base.en` (the live English path) | 8.8% [7.3, 10.3] | - | - | 4.1% / - / - |
+| **Hosted: Sarvam `saaras:v4`** | 4.6% [3.6, 5.7] | **7.4%** [6.0, 8.8] | **24.4%** [19.3, 30.8] | 2.4% / 2.3% / 10.2% |
+
+- **Tamil is still the weakest.** Tamil joins words that a reference may write apart, so character error rate (10.2%) is the fairer figure. In 5 of the 100 clips the output is much longer than the reference; the recordings are long too, so the speaker seems to repeat the sentence. They are counted as errors. Without them Tamil WER is 18.4%.
+- FLEURS is public, so Sarvam may have trained on it.
+- Sarvam accepts 30 s per request, so 1 Hindi and 3 Tamil clips were cut.
+- Vowel signs are kept when scoring. Whisper's own basic normaliser deletes them, which makes Indic error rates look lower than they are.
+
+**Why English was 3.3% before and 6.4% here.** The two figures use different recordings and different models. Running both models on both sets separates the causes:
+
+| English WER | LibriSpeech test-clean, 300 clips | FLEURS English test, 100 clips |
+|---|---|---|
+| `base.en` (the live English path) | 3.4% [2.9, 4.0] | 8.8% [7.3, 10.3] |
+| `small` | 2.6% [2.1, 3.1] | 6.4% [5.2, 7.7] |
+
+On either model the error rate on FLEURS is about 2.5 times higher. Recognition itself did not get worse. The 6.4% is also `small`, while live English uses the faster `base.en`, so 8.8% is the figure to expect on speech like FLEURS. (The original 3.3% used a slightly different text normaliser; with it, `base.en` still scores 3.3% here.)
+
+### Response time, 20 spoken questions per language
+
+Median and range in milliseconds, all measured on the same laptop on the same night. "After you stop" counts from the last word spoken. "After the endpoint" counts from the server deciding you have finished, about 600 ms later; it is the figure older versions of this page quoted. Both are given because this version starts work during that pause, which flatters the second.
+
+| | After the endpoint | After you stop |
+|---|---|---|
+| `main`, English (offline) | 2354 (1835-3028) | 2950 (2429-3620) |
+| **English, offline** | **784** (205-1715) | **1366** (789-2296) |
+| Hindi, offline (English text after a short notice) | 3322 (2825-5413) | 3929 (3427-5993) |
+| Tamil, offline (English text after a short notice) | 3275 (2844-3691) | 3870 (3465-4286) |
+| English, Gemini | 1406 (811-1771) | 2006 (1391-2352) |
+| Hindi, Sarvam + Gemini | 3364 (1854-4840) | 3950 (2453-5441) |
+| Tamil, Sarvam + Gemini | 3384 (1833-53914) | 3980 (2434-54524) |
+
+`main` was quoted at 981 ms, from 6 questions. That does not reproduce here: with 20 questions of its own knowledge base it takes 2354 ms, so compare against that row.
+
+Where the time goes, medians in ms, first audio only:
+
+| Stage | `main` English | English offline | Hindi offline | Tamil offline | English Gemini | Hindi hosted | Tamil hosted |
+|---|---|---|---|---|---|---|---|
+| Speech recognition | 1042 | 476 | 3044 | 2950 | 415 | 657 | 687 |
+| ...of which after the endpoint | 1042 | 392 | 2892 | 2858 | 303 | 581 | 612 |
+| Finding the answer | 29 | 30 | 29 | 31 | 27 | 724 | 746 |
+| Gemini, first sentence | - | - | - | - | 725 | 806 | 796 |
+
+The rest is speech synthesis. What made English faster: decoding starts during the closing pause, `base.en` encodes a 20 s window instead of 30 s, and Piper runs on fewer threads.
+
+- **The 54 s Tamil turn** was one Gemini call that stalled. Calls are now cut off after 10 s and the manual's own text is used.
+- For Hindi and Tamil, "finding the answer" includes a Gemini translation of the question when it contains no fault code.
+- The hosted rows used `gemini-3.1-flash-lite`. The default `gemini-3.5-flash-lite` was slower that night: 3404 ms (816-5466) for English. It then ran out of its 500 free requests a day, so its Hindi and Tamil figures were discarded.
+
+Reproduce: `python -m eval.live_latency`
 
 ### Decode time per spoken question (CPU, clips of about 3 s)
 
@@ -72,13 +121,15 @@ Hindi and Tamil are the weak point. `small` is the default only because turbo ta
 | Whisper small for everything | 3.1 s | 3.4 s | 3.3 s |
 | **Routed (what runs)** | **1.3 s** | 4.2 s | 4.1 s |
 
-`tiny` decides whether the speech is English, and only a verdict of 97% or more takes the fast `base.en` path. On 60 FLEURS clips per language, cut to 3 s, it was at least 99% sure of real English and at most 93% sure when it mistook Hindi or Tamil for it. The price is slower Hindi and Tamil turns. These runs were minutes apart on a laptop, so treat differences under a second as noise.
+`tiny` decides whether the speech is English, and only a verdict of 99.5% or more takes the fast `base.en` path. On 100 FLEURS clips per language, cut to 3 s, that kept 99 of the English clips and let no Hindi or Tamil through. (At the earlier 97% it let 2 Tamil clips through.) The price is slower Hindi and Tamil turns. These runs were minutes apart on a laptop, so treat differences under a second as noise.
 
 ### Noise, with and without preprocessing
 
+FLEURS English test, 100 clips, Whisper `small`, offline.
+
 ![WER against noise level for three preprocessing modes](docs/noise-wer.svg)
 
-| English WER, Whisper small | Clean | 20 dB | 10 dB | 5 dB |
+| WER | Clean | 20 dB | 10 dB | 5 dB |
 |---|---|---|---|---|
 | Voices, no preprocessing | 6.4% | 7.0% | 10.3% | 17.3% |
 | Voices, high-pass + loudness (default) | 6.2% | 6.9% | 10.2% | 17.3% |
@@ -89,32 +140,66 @@ Hindi and Tamil are the weak point. `small` is the default only because turbo ta
 
 Preprocessing barely matters: every difference is inside the error bars. Denoising raises the signal-to-noise ratio by 3-4 dB on fan noise, yet Whisper gains little from it, and with background voices it tends to hurt. It is therefore off by default.
 
-### Retrieval ablation (99 questions)
+### Retrieval ablation with Gemini writing every answer (99 questions)
+
+Each method finds passages; `gemini-3.5-flash-lite` words the answer from them; `gemini-3.1-flash-lite` judges it. When Gemini is rate limited the run waits and asks again. It never falls back to the extractive answer.
+
+| Method | Correct, all 73 answerable | Single | Multi-hop | Hindi | Tamil | Faithful | Out-of-KB refused | Wrongly refused |
+|---|---|---|---|---|---|---|---|---|
+| Dense | 51% | 56% | 20% | 71% | 64% | 96.3% | 100% | 33% |
+| BM25 | 38% | 68% | 15% | 29% | 29% | 96.8% | 100% | 49% |
+| Hybrid | 58% | **68%** | 20% | 79% | 71% | 92.7% | 100% | 25% |
+| Graph only | 27% | 20% | 35% | 29% | 29% | 98.2% | 100% | 62% |
+| **Agentic** | **85%** | 64% | **100%** | **93%** | **93%** | **98.4%** | 100% (25 of 25) | **1%** |
+| Agentic, before the fixes below | 79% | 64% | 80% | 93% | 93% | 96.9% | 96% | 7% |
+
+"Correct" means the answer agrees with the manual and states every fact on a list. "Faithful" is the share of an answer's claims that the retrieved passages support; refusals make no claims and are left out.
+
+**Who wrote the answers.** Gemini wrote 99 of 99 for dense and hybrid, 66 for BM25 and 39 for graph; in the remaining 33 and 60 nothing was found, so the reply was a refusal with no model involved. For the agent:
+
+| Agentic replies | Count |
+|---|---|
+| Written by Gemini | 81 |
+| Gemini's answer rejected by the self-check, manual text used | 8 |
+| Rule-based reply, such as an unknown brand | 9 |
+| Not run: the daily quota ended first (an out-of-KB question) | 1 |
+
+How to read this fairly:
+
+- **The agentic row was improved after seeing these questions.** The first run exposed two bugs. Gemini refused questions the graph had already answered when a model number was not in the passage, and "how do I fix a cracked phone screen" started the router's reset steps. Both rows are shown. Only questions nobody has tuned on can confirm the gain.
+- **The judge is strict about the fact list.** I read all 11 agentic misses. Six are right answers that left out a listed word, such as "ice" for "icing". Four are incomplete: one omits the cause, three name one of several possible faults. One is a wrong refusal.
+- **Hybrid beats the agent on single-fact questions** (68% against 64%), though that is one question out of 25.
+- Search finds the multi-hop passages (93-99% recall) but Gemini still answers only 15-20% of those questions from them. Joining sections is what the graph adds.
+
+Reproduce: `python -m eval.llm_ablation`
+
+### The same ablation, offline
+
+No language model: the reply is composed from the manual's fields. "Answered" is a word match, so it is not comparable with "correct" above.
 
 | Method | Recall@5 single | Recall@5 multi-hop | Recall@5 Hindi | Recall@5 Tamil | Answered single | Answered multi-hop | Out-of-KB refused | Wrongly refused |
 |---|---|---|---|---|---|---|---|---|
-| Dense | 95% | 93% | 90% | 74% | 68% | 5% | 77% | 49% |
-| BM25 | 93% | 99% | 29% | 29% | 72% | 10% | 77% | 55% |
-| Hybrid | **99%** | 99% | 90% | 74% | 76% | 10% | 77% | 49% |
+| Dense | 95% | 93% | 88% | 74% | 72% | 5% | 81% | 48% |
+| BM25 | 93% | 99% | 29% | 29% | 72% | 15% | 81% | 53% |
+| Hybrid | **99%** | 99% | **95%** | **81%** | 76% | 15% | 81% | 48% |
 | Graph only | 40% | **100%** | 29% | 29% | 36% | **100%** | **100%** | 47% |
-| **Agentic (default)** | 91% | **100%** | 83% | **90%** | **80%** | **100%** | 88% | **7%** |
+| **Agentic (default)** | 91% | **100%** | 81% | 64% | **80%** | **100%** | 81% | **11%** |
+| Agentic, with the removed translation model | 91% | 100% | 83% | 90% | 80% | 100% | 88% | 7% |
 
-"Answered" means the reply states every required fact. How to read this fairly:
-
-- **Search does find the multi-hop passages.** Recall is 93-99% on a knowledge base of 34 sections. What it cannot do is combine them: "which codes can a bad drain pump cause?" is spread over four sections, and only the graph joins them. The offline composer answers from the top section, so an LLM backend would narrow that gap.
+- **Removing the non-commercial translation model made offline Tamil worse:** recall fell from 90% to 64%. With Gemini on, it is 98%.
 - **The questions, the manual summaries and the rules have the same author.** Expect lower numbers on questions written by someone else.
-- **The refusal threshold was tuned for the agent,** on 28 separate development questions. It sees translated Hindi and Tamil, so the same threshold treats the plain search rows harshly. On English alone they wrongly refuse 27%, against 4% for the agent.
-- **Known misses:** "how much does a Daikin cost", "my fridge is not cooling" and "washer warranty period" get a fault answer instead of a refusal.
+- **The refusal thresholds were tuned for the agent,** on 28 separate development questions, only 8 of them in Hindi or Tamil.
+- The last row was measured before unsourced claims were removed from the manuals, which also changed the expected answer of 3 questions.
 
 Reproduce: `python -m eval.rag_eval`, `python -m eval.multilingual_wer --model small`, `python -m eval.noise_eval`, `python -m eval.asr_latency --models routed,small`
 
 ### The original English-only build
 
-The LibriSpeech, latency and before/after numbers from here to the end of this section were measured on the earlier version (`base.en` only, BGE-small embeddings, no agent). They still describe the English fast path's accuracy, but not today's end-to-end latency. In one live session with the current build, the time from end of speech to first audio was 2.4-3.6 s in English, 7.4 s for a Hindi answer and 5.7 s for a Tamil refusal. The Tamil question was refused because it was misheard.
+The LibriSpeech, latency and before/after numbers from here to the end of this section were measured on the earlier version (`base.en` only, BGE-small embeddings, no agent). They still describe the English fast path's accuracy, but not today's latency, which is in the tables above.
 
 ### ASR accuracy — LibriSpeech test-clean
 
-300 utterances (44 minutes of real human speech), int8 quantized, CPU.
+LibriSpeech test-clean, 300 clips (44 minutes of real human speech), int8 quantized, CPU, offline.
 
 | Model | WER | CER | Median decode | Real-time factor |
 |---|---|---|---|---|
@@ -196,7 +281,7 @@ Docker:
 docker compose up --build        # app on :8000, Qdrant on :6333
 ```
 
-Every model is baked into the image. The multilingual models add roughly 1.4 GB to the original 1.55 GB image; the new image has not been built and measured yet.
+Every model is baked into the image. The image is 3.8 GB on disk and 1.4 GB to download. It has been tested in Chrome with spoken English and Hindi and a photo, both offline and with the hosted services. Add `LLM_BACKEND=gemini`, `ASR_ENGINE=sarvam`, `TTS_ENGINE=sarvam` and the two keys to `.env` for the hosted setup.
 
 ### Other entry points
 
@@ -222,15 +307,17 @@ Everything is in [app/config.py](app/config.py) and overridable by environment v
 |---|---|---|
 | `LLM_BACKEND` | `extractive` | `extractive` \| `gemini` \| `ollama` |
 | `ASR_MODEL_SIZE` | `small` | must be multilingual; see the WER table |
+| `ASR_ROUTER_THRESHOLD` | `0.995` | how sure `tiny` must be before the English-only model is used |
 | `ASR_ENGLISH_MODEL` | `base.en` | fast path for confident English; empty disables it |
-| `ASR_ENGINE`, `TTS_ENGINE` | `whisper`, `auto` | `sarvam` uses the hosted models (needs `SARVAM_API_KEY`) |
+| `ASR_ENGINE`, `TTS_ENGINE` | `whisper`, `auto` | `sarvam` uses the hosted models for Hindi and Tamil (needs `SARVAM_API_KEY`); confident English stays local |
 | `SUPPORTED_LANGUAGES` | `en,hi,ta` | detection chooses only among these |
 | `AUDIO_PREPROCESS` | `normalize` | `off` \| `normalize` \| `denoise` |
 | `ASR_MIN_LOGPROB`, `ASR_MAX_NO_SPEECH` | `-1.0`, `0.6` | beyond these it asks you to repeat |
-| `MIN_SIMILARITY` | `0.84` | below this it says it does not know |
+| `MIN_SIMILARITY`, `MIN_SIMILARITY_INDIC` | `0.84`, `0.81` | below this it says it does not know; the second is for Hindi and Tamil searched untranslated |
 | `QDRANT_URL` | `:memory:` | or `http://localhost:6333` to persist |
 | `VAD_MIN_SILENCE_MS` | `600` | end-of-utterance hangover; raise if it cuts you off |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | see the Gemini notes below |
+| `GEMINI_TIMEOUT_S` | `10` | after this the manual's own text is used; the service allows no less |
 | `GEMINI_THINKING_BUDGET` | `0` | 0 disables thinking (halves latency); -1 model default |
 | `CONVERSATION_MEMORY_TURNS` | `3` | follow-up context per session; 0 disables |
 | `DEBUG_RETRIEVAL` | `false` | log transcript + retrieved chunks per query |
@@ -273,7 +360,7 @@ Two things about Gemini that cost real latency and are handled in code:
 - **Model naming moved on.** `gemini-2.0-flash` is shut down, and `gemini-2.5-flash` now returns 404 for new keys — *"no longer available to new users"*. The default is `gemini-3.5-flash-lite`; `GEMINI_MODEL` changes it without touching code.
 - **Thinking is on by default and doubles latency.** Measured time-to-first-token on the free tier: `gemini-3.5-flash` 2390 ms with thinking, **850 ms** with `thinking_budget=0`; `gemini-3.5-flash-lite` **730 ms**; `gemini-3.6-flash` 2860 ms. There is nothing to reason about when reading one sentence out of retrieved context, so `GEMINI_THINKING_BUDGET` defaults to 0. Models that reject the parameter (3.6-flash, 3.5-flash-lite) are detected on first use and retried without it, once per process.
 
-Free-tier Gemini has a low requests-per-minute ceiling, so **a 429 mid-conversation is expected, not exceptional**. Any hosted-backend failure — rate limit, DNS, timeout — degrades that single turn to the extractive backend and logs why; the WebSocket session survives. If tokens were already being spoken when the failure hit, the turn is truncated rather than restarted, because substituting a different answer would have the assistant contradict itself mid-sentence.
+Free-tier Gemini has a low requests-per-minute ceiling, so **a 429 mid-conversation is expected, not exceptional**. Any hosted-backend failure — rate limit, DNS, timeout — degrades that single turn to the manual's own text and logs why; the WebSocket session survives. If tokens were already being spoken when the failure hit, the turn is truncated rather than restarted, because substituting a different answer would have the assistant contradict itself mid-sentence.
 
 Budget roughly **+0.7–0.9 s** on top of the ~1 s local pipeline when using Gemini. The hosted call is then the largest single stage.
 
@@ -303,15 +390,19 @@ Each turn runs a small LangGraph state machine ([app/agent.py](app/agent.py)):
 | lookup | a fault code, or "which codes need part X" | graph traversal |
 | guide | "walk me through it", then next / repeat / back / stop | one step at a time, position kept per session |
 | ticket | "create a service ticket" | appended to `data/tickets.jsonl`, a stand-in for a real ticketing API |
-| clarify | a code two devices share (F3 and F03 sound the same) | asks which device, then resumes the question |
+| clarify | a code two devices share (F3 and F03 sound the same), or a code that was misheard | asks which device, or asks you to repeat it |
 | search | anything else | hybrid search, retried more widely if empty |
 | refuse | an unknown brand or code, or nothing close enough | says it does not know |
 
-Routing is rules rather than an LLM call: every trigger is concrete, it costs a few milliseconds, and it works offline. Generated answers go through a self-check before they are spoken. Every number and code must appear in the retrieved text, and so must half of the content words in English. An unsupported first sentence triggers one wider search, then a refusal. For Hindi and Tamil only numbers and codes can be checked.
+Routing is rules rather than an LLM call: every trigger is concrete, it costs a few milliseconds, and it works offline. With Gemini on, it words the answer from the sections the agent found. Generated answers go through a self-check before they are spoken. Every number and code must appear in the retrieved text, and so must half of the content words in English. If the first sentence is unsupported, the manual's own text is used instead; when there is none, one wider search follows, then a refusal. For Hindi and Tamil only codes, and numbers written as digits, can be checked.
 
 ### Photos
 
-The page's **Send photo** button reads a code or model number from a display or label and asks the agent about it. Without a key it uses local OCR, which reads printed and on-screen text but not seven-segment displays or blinking lights. With `GEMINI_API_KEY` set it uses Gemini vision. OCR has been tested on rendered labels, not on real photographs.
+The page's **Send photo** button reads a code or model number from a display or label and asks the agent about it. Without a key it uses local OCR, which reads printed and on-screen text but not seven-segment displays or blinking lights. With `GEMINI_API_KEY` set the photo is sent to Gemini. Both have been tested on rendered labels, not yet on real photographs: `python -m eval.photo_eval data/photos` runs a folder of them.
+
+### Page references
+
+Every fault and every repair step carries the page of the official manual it came from, and the page shows a link that opens the PDF there. `python -m eval.check_sources` downloads the manuals and checks that each cited page exists and contains the code and numbers quoted from it. It cannot judge wording; that was done by hand. Claims with no page behind them were deleted.
 
 ---
 
@@ -330,7 +421,7 @@ The page's **Send photo** button reads a code or model number from a display or 
 ## Testing
 
 ```bash
-pytest tests/ -v          # 168 tests, a few minutes
+pytest tests/ -v          # 204 tests, a few minutes
 ruff check app eval tests scripts
 ```
 
@@ -342,11 +433,11 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) lints, runs the suite,
 
 ## Limitations
 
-- **CPU latency.** 2.4-3.6 s from end of speech to first audio in English and longer in Hindi and Tamil, mostly speech recognition. A GPU or a smaller distilled ASR model is the next real win; there is little left to shave in the orchestration.
+- **Hindi and Tamil need the hosted services.** Offline recognition gets most words wrong (65.6% and 80.6% WER on 100 FLEURS clips each), and offline answers are the manual's English text after a short notice. Machine-translated repair steps were removed because they were sometimes wrong, and the translation model's licence was non-commercial.
 - **The default answer backend is extractive**, with the lexical failure mode shown above. Use Gemini or Ollama for answer quality.
-- **Hindi and Tamil recognition is weak** with the default model. Misheard words cause wrong refusals.
-- **Offline Hindi and Tamil answers are machine translated** and sometimes wrong. In testing, a "kinked" drain hose became a "teased" one in Tamil. Do not rely on them for safety instructions; use an LLM backend or have the text reviewed. NLLB-200 is also licensed for non-commercial use only.
-- **Not tested against live services:** Sarvam speech and Gemini vision are written to their documentation and tested with mocked or offline inputs only.
+- **For Hindi and Tamil the self-check covers only codes, and numbers written as digits.** A wrongly worded sentence, or a quantity written in words, can get through.
+- **Photos have not been tested on real devices**, only on rendered labels.
+- **All 99 test questions were written by the author.** A blank set of 30 for someone else to fill in is in [eval/questions/](eval/questions); it must never be used for tuning.
 - **Live partial transcripts switch themselves off** on slower CPUs, including the test machine.
 - **No order numbers.** The manuals name the part but give no catalogue number, so neither does the assistant.
 - **Barge-in depends on echo cancellation.** No server-side AEC; the browser's `echoCancellation` or headphones do that job.

@@ -1,0 +1,1593 @@
+{
+ "en": {
+  "endpoint_to_audio": {
+   "median": 1406,
+   "min": 811,
+   "max": 1771,
+   "n": 20
+  },
+  "silence_to_audio": {
+   "median": 2006,
+   "min": 1391,
+   "max": 2352,
+   "n": 20
+  },
+  "stages": {
+   "asr_wait": {
+    "median": 303,
+    "min": 0,
+    "max": 414,
+    "n": 20
+   },
+   "preprocess": {
+    "median": 2,
+    "min": 2,
+    "max": 14,
+    "n": 20
+   },
+   "asr": {
+    "median": 415,
+    "min": 380,
+    "max": 684,
+    "n": 20
+   },
+   "retrieval": {
+    "median": 27,
+    "min": 2,
+    "max": 63,
+    "n": 20
+   },
+   "llm": {
+    "median": 725,
+    "min": 495,
+    "max": 1131,
+    "n": 20
+   },
+   "tts_total": {
+    "median": 1029,
+    "min": 363,
+    "max": 1508,
+    "n": 20
+   },
+   "tts_first_chunk": {
+    "median": 1405,
+    "min": 810,
+    "max": 1770,
+    "n": 20
+   },
+   "end_to_end_first_audio": {
+    "median": 1405,
+    "min": 810,
+    "max": 1770,
+    "n": 20
+   }
+  },
+  "turns": [
+   {
+    "question": "What does error E7 mean on a Daikin air conditioner?",
+    "reply": [
+     "Error E7 means the outdoor fan motor lock, which indicates the outdoor fan did not start within thirty to sixty seconds.",
+     "First, turn off the power and check that the outdoor fan motor connector is plugged in, reconnecting it if it is loose."
+    ],
+    "endpoint_at": 3815.869099998963,
+    "heard": "What does error E7 mean on a Daikin air conditioner?",
+    "language": "en",
+    "audio_at": 5392.157099995529,
+    "timings": {
+     "asr_wait": 355.5,
+     "preprocess": 10.2,
+     "asr": 444.6,
+     "retrieval": 7.9,
+     "llm": 835.8,
+     "tts_total": 1508.0,
+     "tts_first_chunk": 1575.3,
+     "end_to_end_first_audio": 1575.3
+    },
+    "endpoint_to_audio": 1576,
+    "silence_to_audio": 2174
+   },
+   {
+    "question": "My AC shows U4, what is wrong?",
+    "reply": [
+     "You have a communication error between indoor and outdoor units, which is code U four.",
+     "You should first measure the supply voltage to ensure it stays within ten percent of the rated value."
+    ],
+    "endpoint_at": 3367.965600002208,
+    "heard": "My AC shows you for what is wrong.",
+    "language": "en",
+    "audio_at": 4687.054000001808,
+    "timings": {
+     "asr_wait": 264.2,
+     "preprocess": 2.2,
+     "asr": 386.8,
+     "retrieval": 63.4,
+     "llm": 705.5,
+     "tts_total": 963.8,
+     "tts_first_chunk": 1318.1,
+     "end_to_end_first_audio": 1318.1
+    },
+    "endpoint_to_audio": 1319,
+    "silence_to_audio": 1892
+   },
+   {
+    "question": "Why does the A5 error happen on the air conditioner?",
+    "reply": [
+     "A5, freeze-up protection can be caused by: blocked indoor airflow, clogged indoor air filter, dust on the indoor heat exchanger or defective indoor heat exchanger thermistor."
+    ],
+    "endpoint_at": 3717.8169999970123,
+    "heard": "Why does the A5 error happen on the air conditioner?",
+    "language": "en",
+    "audio_at": 4978.183200000785,
+    "timings": {
+     "asr_wait": 316.9,
+     "preprocess": 2.2,
+     "asr": 413.6,
+     "retrieval": 2.4,
+     "llm": 555.5,
+     "tts_total": 1150.4,
+     "tts_first_chunk": 1259.4,
+     "end_to_end_first_audio": 1259.4
+    },
+    "endpoint_to_audio": 1260,
+    "silence_to_audio": 1860
+   },
+   {
+    "question": "What voltage range is fine when I see U2 on the Daikin?",
+    "reply": [
+     "When you see the U2 error, the supply voltage must stay within ten percent of the rated value.",
+     "You should measure the supply voltage and correct the power supply if it does not fall within that range."
+    ],
+    "endpoint_at": 4269.319900005939,
+    "heard": "What voltage range is fine when I see you too on the Daikin?",
+    "language": "en",
+    "audio_at": 5606.606200002716,
+    "timings": {
+     "asr_wait": 0.0,
+     "preprocess": 4.5,
+     "asr": 411.7,
+     "retrieval": 37.8,
+     "llm": 1130.9,
+     "tts_total": 1109.7,
+     "tts_first_chunk": 1336.1,
+     "end_to_end_first_audio": 1336.1
+    },
+    "endpoint_to_audio": 1337,
+    "silence_to_audio": 1942
+   },
+   {
+    "question": "The indoor blower on the split unit is spinning far too slowly",
+    "reply": [
+     "The fault is an indoor fan motor abnormality.",
+     "You should first turn off the power supply and rotate the indoor fan by hand to see if it turns."
+    ],
+    "endpoint_at": 4132.604600003106,
+    "heard": "The indoor blower on the split unit is spinning far too slowly.",
+    "language": "en",
+    "audio_at": 4943.919999997888,
+    "timings": {
+     "asr_wait": 0.0,
+     "preprocess": 2.4,
+     "asr": 398.8,
+     "retrieval": 35.5,
+     "llm": 510.8,
+     "tts_total": 631.4,
+     "tts_first_chunk": 810.0,
+     "end_to_end_first_audio": 810.0
+    },
+    "endpoint_to_audio": 811,
+    "silence_to_audio": 1391
+   },
+   {
+    "question": "Ice is forming on the indoor coil of the AC",
+    "reply": [
+     "That is a freeze-up protection fault.",
+     "You should first check that the air leaving the indoor unit is not being drawn straight back into the unit and clear the air passage."
+    ],
+    "endpoint_at": 3684.8028999957023,
+    "heard": "Ice is forming on the indoor coil of the AC.",
+    "language": "en",
+    "audio_at": 4789.314999994531,
+    "timings": {
+     "asr_wait": 265.2,
+     "preprocess": 2.0,
+     "asr": 388.3,
+     "retrieval": 23.6,
+     "llm": 652.4,
+     "tts_total": 731.1,
+     "tts_first_chunk": 1103.2,
+     "end_to_end_first_audio": 1103.2
+    },
+    "endpoint_to_audio": 1105,
+    "silence_to_audio": 1686
+   },
+   {
+    "question": "The AC says C9, which sensor is that?",
+    "reply": [
+     "That is a room temperature thermistor fault.",
+     "You should first turn off the power and check the thermistor connector to see if it is loose, and reconnect it if necessary."
+    ],
+    "endpoint_at": 3780.881099999533,
+    "heard": "The AC says C9, which sensor is that.",
+    "language": "en",
+    "audio_at": 5253.029100000276,
+    "timings": {
+     "asr_wait": 403.6,
+     "preprocess": 8.0,
+     "asr": 683.7,
+     "retrieval": 2.2,
+     "llm": 833.8,
+     "tts_total": 940.1,
+     "tts_first_chunk": 1470.8,
+     "end_to_end_first_audio": 1470.8
+    },
+    "endpoint_to_audio": 1472,
+    "silence_to_audio": 2072
+   },
+   {
+    "question": "The compressor will not start on the Daikin",
+    "reply": [
+     "The compressor start-up error indicates the compressor is locked and cannot start.",
+     "You should check that the stop valve is open, and open it if it is closed."
+    ],
+    "endpoint_at": 3044.766199993319,
+    "heard": "The compressor will not start on the Daikin.",
+    "language": "en",
+    "audio_at": 4595.463999998174,
+    "timings": {
+     "asr_wait": 358.5,
+     "preprocess": 1.8,
+     "asr": 390.7,
+     "retrieval": 35.9,
+     "llm": 761.9,
+     "tts_total": 933.1,
+     "tts_first_chunk": 1549.7,
+     "end_to_end_first_audio": 1549.7
+    },
+    "endpoint_to_audio": 1551,
+    "silence_to_audio": 2128
+   },
+   {
+    "question": "At what temperature does the discharge pipe protection stop the AC compressor?",
+    "reply": [
+     "The discharge pipe protection stops the compressor when the discharge pipe reaches one hundred and ten degrees Celsius."
+    ],
+    "endpoint_at": 5231.522900001437,
+    "heard": "At what temperature does the discharge pipe protection stop the AC compressor?",
+    "language": "en",
+    "audio_at": 6792.657199999667,
+    "timings": {
+     "asr_wait": 137.8,
+     "preprocess": 13.6,
+     "asr": 543.0,
+     "retrieval": 33.1,
+     "llm": 741.5,
+     "tts_total": 736.2,
+     "tts_first_chunk": 1560.1,
+     "end_to_end_first_audio": 1560.1
+    },
+    "endpoint_to_audio": 1561,
+    "silence_to_audio": 2157
+   },
+   {
+    "question": "The outdoor and indoor units are not talking to each other",
+    "reply": [
+     "The fault is a U4 communication error between indoor and outdoor units.",
+     "You should first measure the supply voltage to ensure it stays within ten percent of the rated value."
+    ],
+    "endpoint_at": 4167.738199997984,
+    "heard": "The outdoor and indoor units are not talking to each other.",
+    "language": "en",
+    "audio_at": 5755.80930000433,
+    "timings": {
+     "asr_wait": 102.4,
+     "preprocess": 3.9,
+     "asr": 516.8,
+     "retrieval": 26.6,
+     "llm": 1022.5,
+     "tts_total": 1025.6,
+     "tts_first_chunk": 1586.9,
+     "end_to_end_first_audio": 1586.9
+    },
+    "endpoint_to_audio": 1588,
+    "silence_to_audio": 2192
+   },
+   {
+    "question": "What is F01 on the Whirlpool washer?",
+    "reply": [
+     "F06, blocked drum or motor overload.",
+     "The control unit cannot turn the motor, or only with difficulty.",
+     "First, unplug the washer and turn the drum slowly by hand to feel for friction."
+    ],
+    "endpoint_at": 3270.9277999965707,
+    "heard": "What is F-Zero 1 on the Whirlpool washer?",
+    "language": "en",
+    "audio_at": 5042.130499998166,
+    "timings": {
+     "asr_wait": 393.6,
+     "preprocess": 2.4,
+     "asr": 454.6,
+     "retrieval": 30.2,
+     "llm": 1008.1,
+     "tts_total": 1250.9,
+     "tts_first_chunk": 1769.9,
+     "end_to_end_first_audio": 1769.9
+    },
+    "endpoint_to_audio": 1771,
+    "silence_to_audio": 2352
+   },
+   {
+    "question": "The washing machine takes forever to drain",
+    "reply": [
+     "F03, long drain.",
+     "The washing machine took more than 4 minutes to drain.",
+     "First, check that the drain hose is not plugged, kinked or frozen."
+    ],
+    "endpoint_at": 3334.5394999996643,
+    "heard": "The washing machine takes forever to drain.",
+    "language": "en",
+    "audio_at": 4623.049000001629,
+    "timings": {
+     "asr_wait": 355.7,
+     "preprocess": 2.2,
+     "asr": 380.5,
+     "retrieval": 26.8,
+     "llm": 708.0,
+     "tts_total": 1031.7,
+     "tts_first_chunk": 1284.7,
+     "end_to_end_first_audio": 1284.7
+    },
+    "endpoint_to_audio": 1289,
+    "silence_to_audio": 1881
+   },
+   {
+    "question": "There is way too much foam in my washer",
+    "reply": [
+     "You have an F18 error, which means there are too many suds.",
+     "You should check first to see whether too much detergent was used."
+    ],
+    "endpoint_at": 3045.648399995116,
+    "heard": "There is way too much foam in my washer.",
+    "language": "en",
+    "audio_at": 4788.537599997653,
+    "timings": {
+     "asr_wait": 404.7,
+     "preprocess": 2.1,
+     "asr": 455.8,
+     "retrieval": 26.7,
+     "llm": 822.0,
+     "tts_total": 817.6,
+     "tts_first_chunk": 1741.3,
+     "end_to_end_first_audio": 1741.3
+    },
+    "endpoint_to_audio": 1743,
+    "silence_to_audio": 2344
+   },
+   {
+    "question": "The washer door will not open after the cycle",
+    "reply": [
+     "F29, door will not unlock.",
+     "The door lock is blocked and cannot unlock.",
+     "It can also be shown as FdL.",
+     "First, unplug the washer, wait 30 seconds and plug it back in.",
+     "Wait 2 minutes to see whether the door unlocks."
+    ],
+    "endpoint_at": 3438.793799999985,
+    "heard": "The washer door will not open after the cycle.",
+    "language": "en",
+    "audio_at": 4494.536099999095,
+    "timings": {
+     "asr_wait": 289.1,
+     "preprocess": 2.2,
+     "asr": 425.4,
+     "retrieval": 31.8,
+     "llm": 511.9,
+     "tts_total": 1360.1,
+     "tts_first_chunk": 1054.4,
+     "end_to_end_first_audio": 1054.4
+    },
+    "endpoint_to_audio": 1056,
+    "silence_to_audio": 1651
+   },
+   {
+    "question": "What resistance should the washer's drain pump have?",
+    "reply": [
+     "The drain pump should measure between fifteen and sixty ohms."
+    ],
+    "endpoint_at": 3524.1101999999955,
+    "heard": "What resistance should the washers drain pump have?",
+    "language": "en",
+    "audio_at": 5096.274099996663,
+    "timings": {
+     "asr_wait": 413.8,
+     "preprocess": 2.3,
+     "asr": 444.2,
+     "retrieval": 39.1,
+     "llm": 764.4,
+     "tts_total": 363.2,
+     "tts_first_chunk": 1571.1,
+     "end_to_end_first_audio": 1571.2
+    },
+    "endpoint_to_audio": 1572,
+    "silence_to_audio": 2146
+   },
+   {
+    "question": "My washing machine is not heating the water properly",
+    "reply": [
+     "That is fault F04, heating takes too long.",
+     "First, you should unplug the washer and measure the heating element, which should read between seven and thirty ohms."
+    ],
+    "endpoint_at": 3855.320099995879,
+    "heard": "My washing machine is not heating the water properly.",
+    "language": "en",
+    "audio_at": 5214.346699998714,
+    "timings": {
+     "asr_wait": 287.1,
+     "preprocess": 2.9,
+     "asr": 411.8,
+     "retrieval": 20.7,
+     "llm": 696.3,
+     "tts_total": 1156.8,
+     "tts_first_chunk": 1357.4,
+     "end_to_end_first_audio": 1357.4
+    },
+    "endpoint_to_audio": 1359,
+    "silence_to_audio": 1949
+   },
+   {
+    "question": "The washer shows F36",
+    "reply": [
+     "F36, water level sensing not working.",
+     "The water level sensor gives no signal, or a signal that is out of range.",
+     "First, check the wiring from the water level sensor to the control unit."
+    ],
+    "endpoint_at": 2786.9342000049073,
+    "heard": "The washer shows F-36.",
+    "language": "en",
+    "audio_at": 4177.520299999742,
+    "timings": {
+     "asr_wait": 356.6,
+     "preprocess": 2.4,
+     "asr": 439.7,
+     "retrieval": 2.1,
+     "llm": 653.5,
+     "tts_total": 1349.7,
+     "tts_first_chunk": 1389.3,
+     "end_to_end_first_audio": 1389.3
+    },
+    "endpoint_to_audio": 1391,
+    "silence_to_audio": 1995
+   },
+   {
+    "question": "The washer drum is stuck and the motor is straining",
+    "reply": [
+     "F06, blocked drum or motor overload.",
+     "The control unit cannot turn the motor, or only with difficulty.",
+     "First, unplug the washer and turn the drum slowly by hand to feel for friction."
+    ],
+    "endpoint_at": 3502.5963000007323,
+    "heard": "The washer drum is stuck and the motor is straining.",
+    "language": "en",
+    "audio_at": 4923.411600000691,
+    "timings": {
+     "asr_wait": 264.7,
+     "preprocess": 2.2,
+     "asr": 395.2,
+     "retrieval": 29.2,
+     "llm": 797.0,
+     "tts_total": 1259.8,
+     "tts_first_chunk": 1419.8,
+     "end_to_end_first_audio": 1419.8
+    },
+    "endpoint_to_audio": 1421,
+    "silence_to_audio": 2016
+   },
+   {
+    "question": "The washing machine is overflowing",
+    "reply": [
+     "You have an F24 overflow fault.",
+     "The manual says you should first check that the drain hose is not plugged or kinked."
+    ],
+    "endpoint_at": 2958.475699997507,
+    "heard": "The washing machine is overflowing.",
+    "language": "en",
+    "audio_at": 3977.921999998216,
+    "timings": {
+     "asr_wait": 289.9,
+     "preprocess": 2.1,
+     "asr": 415.5,
+     "retrieval": 27.2,
+     "llm": 494.6,
+     "tts_total": 594.3,
+     "tts_first_chunk": 1018.4,
+     "end_to_end_first_audio": 1018.4
+    },
+    "endpoint_to_audio": 1019,
+    "silence_to_audio": 1604
+   },
+   {
+    "question": "What does F60 mean on the washer?",
+    "reply": [
+     "F60 indicates a control unit failure because the microprocessor on the main control unit has failed.",
+     "You should first run the service test cycle to confirm the error."
+    ],
+    "endpoint_at": 2926.422199998342,
+    "heard": "What does F60 mean on a washer?",
+    "language": "en",
+    "audio_at": 4675.274499997613,
+    "timings": {
+     "asr_wait": 411.2,
+     "preprocess": 1.6,
+     "asr": 409.1,
+     "retrieval": 2.1,
+     "llm": 700.2,
+     "tts_total": 1083.9,
+     "tts_first_chunk": 1747.6,
+     "end_to_end_first_audio": 1747.6
+    },
+    "endpoint_to_audio": 1749,
+    "silence_to_audio": 2338
+   }
+  ]
+ },
+ "hi": {
+  "endpoint_to_audio": {
+   "median": 3364,
+   "min": 1854,
+   "max": 4840,
+   "n": 20
+  },
+  "silence_to_audio": {
+   "median": 3950,
+   "min": 2453,
+   "max": 5441,
+   "n": 20
+  },
+  "stages": {
+   "asr_wait": {
+    "median": 581,
+    "min": 342,
+    "max": 1731,
+    "n": 20
+   },
+   "preprocess": {
+    "median": 2,
+    "min": 2,
+    "max": 7,
+    "n": 20
+   },
+   "asr": {
+    "median": 657,
+    "min": 600,
+    "max": 1792,
+    "n": 20
+   },
+   "retrieval": {
+    "median": 724,
+    "min": 2,
+    "max": 1048,
+    "n": 20
+   },
+   "llm": {
+    "median": 806,
+    "min": 0,
+    "max": 2187,
+    "n": 20
+   },
+   "tts_total": {
+    "median": 3331,
+    "min": 712,
+    "max": 5961,
+    "n": 20
+   },
+   "tts_first_chunk": {
+    "median": 3362,
+    "min": 1848,
+    "max": 4838,
+    "n": 20
+   },
+   "end_to_end_first_audio": {
+    "median": 3362,
+    "min": 1848,
+    "max": 4838,
+    "n": 20
+   }
+  },
+  "turns": [
+   {
+    "question": "डाइकिन एसी पर E7 एरर का क्या मतलब है?",
+    "reply": [
+     "डाइकिन एसी पर ई7 एरर का मतलब आउटडोर फैन मोटर लॉक है।",
+     "इसका अर्थ है कि आउटडोर पंखा तीस से साठ सेकंड के भीतर शुरू नहीं हुआ।",
+     "सबसे पहले बिजली बंद करें और जांचें कि आउटडोर फैन मोटर कनेक्टर ठीक से लगा है या नहीं।",
+     "यदि यह ढीला है, तो इसे फिर से जोड़ें।"
+    ],
+    "endpoint_at": 4587.940500001423,
+    "heard": "डायकिन एसी पर ई 7 एरर का क्या मतलब है?",
+    "language": "hi",
+    "audio_at": 8381.60500000231,
+    "timings": {
+     "asr_wait": 794.5,
+     "preprocess": 2.7,
+     "asr": 805.6,
+     "retrieval": 4.8,
+     "llm": 715.4,
+     "tts_total": 5961.4,
+     "tts_first_chunk": 3792.0,
+     "end_to_end_first_audio": 3792.0
+    },
+    "endpoint_to_audio": 3794,
+    "silence_to_audio": 4376
+   },
+   {
+    "question": "वॉशिंग मशीन से पानी नहीं निकल रहा है",
+    "reply": [
+     "यह F03 त्रुटि है, जिसका मतलब है कि पानी निकलने में बहुत अधिक समय लग रहा है।",
+     "इसके लिए सबसे पहले यह जांचें कि क्या ड्रेन होज़ यानी पानी निकालने वाली नली मुड़ी हुई है या कहीं से बंद तो नहीं है।"
+    ],
+    "endpoint_at": 4008.0861000024015,
+    "heard": "वॉशिंग मशीन से पानी नहीं निकल रहा है।",
+    "language": "hi",
+    "audio_at": 7433.109300000069,
+    "timings": {
+     "asr_wait": 418.3,
+     "preprocess": 4.1,
+     "asr": 693.5,
+     "retrieval": 870.4,
+     "llm": 1357.3,
+     "tts_total": 3073.3,
+     "tts_first_chunk": 3421.4,
+     "end_to_end_first_audio": 3421.4
+    },
+    "endpoint_to_audio": 3425,
+    "silence_to_audio": 4005
+   },
+   {
+    "question": "राउटर की इंटरनेट लाइट नारंगी है",
+    "reply": [
+     "राउटर की इंटरनेट लाइट नारंगी होने का मतलब है कि इंटरनेट सेवा उपलब्ध नहीं है।",
+     "इसके लिए सबसे पहले मॉडम और राउटर के बीच लगे केबल की जांच करें।"
+    ],
+    "endpoint_at": 3473.0080000008456,
+    "heard": "राउटर की इंटरनेट लाइट नारंगी है।",
+    "language": "hi",
+    "audio_at": 6986.956100001407,
+    "timings": {
+     "asr_wait": 585.9,
+     "preprocess": 1.7,
+     "asr": 653.9,
+     "retrieval": 754.0,
+     "llm": 864.7,
+     "tts_total": 2304.4,
+     "tts_first_chunk": 3512.5,
+     "end_to_end_first_audio": 3512.5
+    },
+    "endpoint_to_audio": 3514,
+    "silence_to_audio": 4116
+   },
+   {
+    "question": "मैं अपना वाईफाई पासवर्ड भूल गया हूँ",
+    "reply": [
+     "TP-Link Archer C6 राउटर का वाई-फाई पासवर्ड भूल जाने पर, सबसे पहले यह जांचें कि राउटर के लेबल पर डिफॉल्ट वाई-फाई पासवर्ड लिखा होता है।",
+     "आप ईथरनेट केबल का उपयोग करके कंप्यूटर को राउटर से कनेक्ट कर सकते हैं और tplinkwifi.net पर लॉग इन करके बेसिक और फिर वायरलेस सेक्शन में जाकर अपना पासवर्ड देख या बदल सकते हैं।"
+    ],
+    "endpoint_at": 3758.8296000030823,
+    "heard": "मैं अपना वाई-फाई पासवर्ड भूल गया हूँ।",
+    "language": "hi",
+    "audio_at": 7362.503999996989,
+    "timings": {
+     "asr_wait": 641.5,
+     "preprocess": 1.9,
+     "asr": 639.1,
+     "retrieval": 860.4,
+     "llm": 764.8,
+     "tts_total": 5254.2,
+     "tts_first_chunk": 3602.5,
+     "end_to_end_first_audio": 3602.5
+    },
+    "endpoint_to_audio": 3604,
+    "silence_to_audio": 4194
+   },
+   {
+    "question": "एसी के इनडोर यूनिट पर बर्फ जम रही है",
+    "reply": [
+     "यह A5 फ्रीज-अप प्रोटेक्शन दोष है।",
+     "सबसे पहले आपको यह जांचना चाहिए कि इंडोर यूनिट से निकलने वाली हवा वापस अंदर तो नहीं खिंची जा रही है और हवा का रास्ता साफ करें।"
+    ],
+    "endpoint_at": 3625.7598000011058,
+    "heard": "एसी के इंडोर यूनिट पर बर्फ जम रही है।",
+    "language": "hi",
+    "audio_at": 6741.30359999981,
+    "timings": {
+     "asr_wait": 479.3,
+     "preprocess": 2.3,
+     "asr": 600.1,
+     "retrieval": 1028.6,
+     "llm": 815.1,
+     "tts_total": 2786.3,
+     "tts_first_chunk": 3112.3,
+     "end_to_end_first_audio": 3112.3
+    },
+    "endpoint_to_audio": 3116,
+    "silence_to_audio": 3700
+   },
+   {
+    "question": "वॉशिंग मशीन का दरवाज़ा नहीं खुल रहा है",
+    "reply": [
+     "यह समस्या F29 या FdL फॉल्ट के कारण है।",
+     "आपको सबसे पहले वॉशर का प्लग निकालकर तीस सेकंड इंतज़ार करना चाहिए और फिर उसे वापस लगाकर दो मिनट तक इंतज़ार करना चाहिए कि दरवाज़ा खुलता है या नहीं।"
+    ],
+    "endpoint_at": 3977.304899999581,
+    "heard": "वॉशिंग मशीन का दरवाज़ा नहीं खुल रहा है।",
+    "language": "hi",
+    "audio_at": 7043.63320000266,
+    "timings": {
+     "asr_wait": 666.3,
+     "preprocess": 2.6,
+     "asr": 732.3,
+     "retrieval": 1048.0,
+     "llm": 430.4,
+     "tts_total": 3252.4,
+     "tts_first_chunk": 3064.7,
+     "end_to_end_first_audio": 3064.7
+    },
+    "endpoint_to_audio": 3066,
+    "silence_to_audio": 3652
+   },
+   {
+    "question": "वॉशिंग मशीन में बहुत ज़्यादा झाग बन रहा है",
+    "reply": [
+     "आपकी वॉशिंग मशीन में F18 की खराबी है जिसका अर्थ है कि बहुत ज़्यादा झाग बन रहा है।",
+     "सबसे पहले यह जाँचें कि क्या आपने बहुत ज़्यादा डिटर्जेंट का उपयोग किया है।"
+    ],
+    "endpoint_at": 4130.43910000124,
+    "heard": "वॉशिंग मशीन में बहुत ज़्यादा झाग बन रहा है।",
+    "language": "hi",
+    "audio_at": 7989.346299997123,
+    "timings": {
+     "asr_wait": 342.5,
+     "preprocess": 3.7,
+     "asr": 612.0,
+     "retrieval": 902.5,
+     "llm": 751.9,
+     "tts_total": 3047.6,
+     "tts_first_chunk": 3857.5,
+     "end_to_end_first_audio": 3857.5
+    },
+    "endpoint_to_audio": 3859,
+    "silence_to_audio": 4440
+   },
+   {
+    "question": "एसी में U4 एरर आ रहा है, क्या करूँ?",
+    "reply": [
+     "एसी में यू 4 एरर का मतलब है कि इंडोर और आउटडोर यूनिट के बीच कम्युनिकेशन की समस्या है।",
+     "इसे ठीक करने के लिए सबसे पहले आप सप्लाई वोल्टेज को मापें, यह निर्धारित मान के दस प्रतिशत के भीतर होना चाहिए।"
+    ],
+    "endpoint_at": 4014.305799995782,
+    "heard": "एसी में यू 4 एरर आ रहा है, क्या करूँ?",
+    "language": "hi",
+    "audio_at": 8656.247999999323,
+    "timings": {
+     "asr_wait": 441.1,
+     "preprocess": 2.7,
+     "asr": 724.6,
+     "retrieval": 3.5,
+     "llm": 2186.6,
+     "tts_total": 3788.6,
+     "tts_first_chunk": 4640.0,
+     "end_to_end_first_audio": 4640.0
+    },
+    "endpoint_to_audio": 4642,
+    "silence_to_audio": 5251
+   },
+   {
+    "question": "वॉशर पर F36 दिख रहा है",
+    "reply": [
+     "F36 त्रुटि का मतलब है कि पानी के स्तर की संवेदन यानी वाटर लेवल सेंसिंग काम नहीं कर रही है।",
+     "सबसे पहले आपको वाटर लेवल सेंसर से कंट्रोल यूनिट तक जाने वाली वायरिंग की जांच करनी चाहिए।"
+    ],
+    "endpoint_at": 3304.6307999975397,
+    "heard": "वॉशर पर एफ 36 दिख रहा है।",
+    "language": "hi",
+    "audio_at": 7988.06070000137,
+    "timings": {
+     "asr_wait": 1599.9,
+     "preprocess": 2.1,
+     "asr": 1664.9,
+     "retrieval": 3.4,
+     "llm": 584.1,
+     "tts_total": 4060.2,
+     "tts_first_chunk": 4682.6,
+     "end_to_end_first_audio": 4682.6
+    },
+    "endpoint_to_audio": 4683,
+    "silence_to_audio": 5289
+   },
+   {
+    "question": "राउटर को फ़ैक्टरी रीसेट कैसे करें?",
+    "reply": [
+     "TP-Link Archer C6 राउटर को फैक्ट्री रीसेट करने के लिए, राउटर के पीछे दिए गए रीसेट बटन को तब तक दबाकर रखें जब तक कि पावर लाइट ब्लिंक न करने लगे।",
+     "इसके बाद tplinkwifi.net पर जाकर नया लॉगिन पासवर्ड बनाएं और इंटरनेट कनेक्शन को फिर से सेटअप करें।"
+    ],
+    "endpoint_at": 3368.702400002803,
+    "heard": "राउटर को फैक्ट्री रीसेट कैसे करें?",
+    "language": "hi",
+    "audio_at": 6752.575800004706,
+    "timings": {
+     "asr_wait": 564.0,
+     "preprocess": 2.1,
+     "asr": 623.3,
+     "retrieval": 810.1,
+     "llm": 869.5,
+     "tts_total": 4220.6,
+     "tts_first_chunk": 3381.9,
+     "end_to_end_first_audio": 3381.9
+    },
+    "endpoint_to_audio": 3384,
+    "silence_to_audio": 3960
+   },
+   {
+    "question": "एसी का कंप्रेसर चालू नहीं हो रहा है",
+    "reply": [
+     "यह E6 कंप्रेसर स्टार्ट-अप एरर है।",
+     "इसके लिए सबसे पहले यह जांचें कि क्या स्टॉप वॉल्व खुला है।"
+    ],
+    "endpoint_at": 3336.30510000512,
+    "heard": "एसी का कंप्रेसर चालू नहीं हो रहा है।",
+    "language": "hi",
+    "audio_at": 8176.238000000012,
+    "timings": {
+     "asr_wait": 1731.4,
+     "preprocess": 2.2,
+     "asr": 1791.5,
+     "retrieval": 1006.7,
+     "llm": 1099.8,
+     "tts_total": 1816.7,
+     "tts_first_chunk": 4837.8,
+     "end_to_end_first_audio": 4837.8
+    },
+    "endpoint_to_audio": 4840,
+    "silence_to_audio": 5441
+   },
+   {
+    "question": "वॉशिंग मशीन पानी गर्म नहीं कर रही है",
+    "reply": [
+     "वॉशिंग मशीन में F04 त्रुटि है जिसका मतलब है कि पानी गर्म होने में बहुत अधिक समय लग रहा है।",
+     "मैन्युअल के अनुसार, आपको सबसे पहले वॉशिंग मशीन को अनप्लग करना चाहिए और हीटिंग एलिमेंट को मापना चाहिए।",
+     "यह सात से तीस ओहम्स होना चाहिए।"
+    ],
+    "endpoint_at": 3786.3147999960347,
+    "heard": "वॉशिंग मशीन पानी गर्म नहीं कर रही है।",
+    "language": "hi",
+    "audio_at": 7957.477399999334,
+    "timings": {
+     "asr_wait": 559.0,
+     "preprocess": 2.1,
+     "asr": 650.7,
+     "retrieval": 710.9,
+     "llm": 1202.1,
+     "tts_total": 4024.5,
+     "tts_first_chunk": 4169.2,
+     "end_to_end_first_audio": 4169.2
+    },
+    "endpoint_to_audio": 4171,
+    "silence_to_audio": 4776
+   },
+   {
+    "question": "F60 के लिए कौन सा पार्ट चाहिए?",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3369.6783000050345,
+    "heard": "एस 60 के लिए कौन सा पार्ट चाहिए?",
+    "language": "hi",
+    "audio_at": 5444.2980000021635,
+    "timings": {
+     "asr_wait": 661.5,
+     "preprocess": 1.9,
+     "asr": 659.3,
+     "retrieval": 736.8,
+     "llm": 0.0,
+     "tts_total": 711.8,
+     "tts_first_chunk": 2035.6,
+     "end_to_end_first_audio": 2035.6
+    },
+    "endpoint_to_audio": 2075,
+    "silence_to_audio": 2659
+   },
+   {
+    "question": "राउटर की पावर लाइट बंद है",
+    "reply": [
+     "राउटर में बिजली नहीं है।",
+     "सबसे पहले राउटर के पीछे लगे पावर बटन को दबाकर चेक करें कि वह चालू है या नहीं।"
+    ],
+    "endpoint_at": 3176.92420000094,
+    "heard": "राउटर की पावर लाइट बंद है।",
+    "language": "hi",
+    "audio_at": 6219.077500005369,
+    "timings": {
+     "asr_wait": 697.6,
+     "preprocess": 2.2,
+     "asr": 686.6,
+     "retrieval": 793.7,
+     "llm": 923.0,
+     "tts_total": 2041.7,
+     "tts_first_chunk": 3040.2,
+     "end_to_end_first_audio": 3040.2
+    },
+    "endpoint_to_audio": 3042,
+    "silence_to_audio": 3646
+   },
+   {
+    "question": "एरर कोड E7 का क्या मतलब है?",
+    "reply": [
+     "एरर कोड E7 का मतलब आउटडोर फैन मोटर लॉक है।",
+     "इसका अर्थ है कि आउटडोर फैन तीस से साठ सेकंड के भीतर शुरू नहीं हुआ।",
+     "सबसे पहले बिजली बंद करें और जांचें कि आउटडोर फैन मोटर कनेक्टर ठीक से लगा है या नहीं।"
+    ],
+    "endpoint_at": 3342.845799998031,
+    "heard": "एरर कोड ई 7 का क्या मतलब है?",
+    "language": "hi",
+    "audio_at": 5552.96300000191,
+    "timings": {
+     "asr_wait": 478.6,
+     "preprocess": 1.9,
+     "asr": 611.2,
+     "retrieval": 3.9,
+     "llm": 718.2,
+     "tts_total": 3615.0,
+     "tts_first_chunk": 2208.8,
+     "end_to_end_first_audio": 2208.8
+    },
+    "endpoint_to_audio": 2210,
+    "silence_to_audio": 2801
+   },
+   {
+    "question": "एरर कोड U4 का क्या मतलब है?",
+    "reply": [
+     "यू 4 एक कम्युनिकेशन एरर है जिसका मतलब है कि इनडोर यूनिट को आउटडोर यूनिट से सही डेटा नहीं मिल रहा है।",
+     "इसे ठीक करने के लिए सबसे पहले सप्लाई वोल्टेज को मापें, यह निर्धारित मान के 10 प्रतिशत के भीतर होना चाहिए।"
+    ],
+    "endpoint_at": 3306.2191999997594,
+    "heard": "एरर कोड यू 4 का क्या मतलब है?",
+    "language": "hi",
+    "audio_at": 6445.063699997263,
+    "timings": {
+     "asr_wait": 575.7,
+     "preprocess": 2.0,
+     "asr": 638.1,
+     "retrieval": 4.6,
+     "llm": 796.5,
+     "tts_total": 3583.8,
+     "tts_first_chunk": 3136.1,
+     "end_to_end_first_audio": 3136.1
+    },
+    "endpoint_to_audio": 3139,
+    "silence_to_audio": 3744
+   },
+   {
+    "question": "एरर कोड A5 का क्या मतलब है?",
+    "reply": [
+     "ए 5 एरर कोड का मतलब फ्रीज-अप प्रोटेक्शन है।",
+     "इसका मतलब है कि कूलिंग मोड में इंडोर हीट एक्सचेंजर शून्य डिग्री सेल्सियस से नीचे चला गया है, या हीटिंग मोड में यह इकसठ डिग्री सेल्सियस से ऊपर चला गया है।",
+     "सबसे पहले यह जांचें कि इंडोर यूनिट से निकलने वाली हवा वापस उसी में तो नहीं जा रही है और हवा के रास्ते को साफ करें।"
+    ],
+    "endpoint_at": 3554.0795999986585,
+    "heard": "एरर कोड ए 5 का क्या मतलब है?",
+    "language": "hi",
+    "audio_at": 6897.391999998945,
+    "timings": {
+     "asr_wait": 1433.8,
+     "preprocess": 7.4,
+     "asr": 1697.5,
+     "retrieval": 3.1,
+     "llm": 910.5,
+     "tts_total": 4460.4,
+     "tts_first_chunk": 3341.2,
+     "end_to_end_first_audio": 3341.2
+    },
+    "endpoint_to_audio": 3343,
+    "silence_to_audio": 3941
+   },
+   {
+    "question": "एरर कोड F13 का क्या मतलब है?",
+    "reply": [
+     "एफ 13 का मतलब डोर लॉक सर्किट में खराबी है।",
+     "सबसे पहले आपको कंट्रोल यूनिट और डोर लॉक के बीच की वायरिंग की जांच करनी चाहिए।"
+    ],
+    "endpoint_at": 3238.4221000029356,
+    "heard": "एरर कोड एफ 13 का क्या मतलब है?",
+    "language": "hi",
+    "audio_at": 5092.244999999821,
+    "timings": {
+     "asr_wait": 548.6,
+     "preprocess": 2.6,
+     "asr": 611.4,
+     "retrieval": 2.1,
+     "llm": 542.4,
+     "tts_total": 1864.4,
+     "tts_first_chunk": 1848.0,
+     "end_to_end_first_audio": 1848.0
+    },
+    "endpoint_to_audio": 1854,
+    "silence_to_audio": 2453
+   },
+   {
+    "question": "एरर कोड F24 का क्या मतलब है?",
+    "reply": [
+     "एफ 24 का मतलब ओवरफ्लो है, जिसका अर्थ है कि पानी का स्तर एक धुलाई में पांच बार ओवरफ्लो बिंदु तक पहुँच गया है।",
+     "सबसे पहले आपको यह जांचना चाहिए कि ड्रेन नली प्लग तो नहीं हुई है या मुड़ी हुई तो नहीं है।"
+    ],
+    "endpoint_at": 3330.7581999979448,
+    "heard": "एरर कोड एफ 24 का क्या मतलब है?",
+    "language": "hi",
+    "audio_at": 5894.515499996487,
+    "timings": {
+     "asr_wait": 576.0,
+     "preprocess": 2.3,
+     "asr": 599.5,
+     "retrieval": 2.5,
+     "llm": 1059.7,
+     "tts_total": 3409.8,
+     "tts_first_chunk": 2562.3,
+     "end_to_end_first_audio": 2562.3
+    },
+    "endpoint_to_audio": 2564,
+    "silence_to_audio": 3136
+   },
+   {
+    "question": "एरर कोड E3 का क्या मतलब है?",
+    "reply": [
+     "ई 3 का मतलब हाई प्रेशर प्रोटेक्शन है।",
+     "यह तब होता है जब हाई प्रेशर स्विच खुल जाता है।",
+     "मैनुअल के अनुसार सबसे पहले आपको यह जांचना चाहिए कि स्टॉप वॉल्व खुला है या नहीं, और यदि वह बंद है तो उसे खोल दें।"
+    ],
+    "endpoint_at": 3403.4916999953566,
+    "heard": "एरर कोड ई 3 का क्या मतलब है?",
+    "language": "hi",
+    "audio_at": 5727.684400000726,
+    "timings": {
+     "asr_wait": 676.3,
+     "preprocess": 3.1,
+     "asr": 702.5,
+     "retrieval": 2.4,
+     "llm": 753.7,
+     "tts_total": 3134.1,
+     "tts_first_chunk": 2322.3,
+     "end_to_end_first_audio": 2322.3
+    },
+    "endpoint_to_audio": 2324,
+    "silence_to_audio": 2929
+   }
+  ]
+ },
+ "ta": {
+  "endpoint_to_audio": {
+   "median": 3384,
+   "min": 1833,
+   "max": 53914,
+   "n": 20
+  },
+  "silence_to_audio": {
+   "median": 3980,
+   "min": 2434,
+   "max": 54524,
+   "n": 20
+  },
+  "stages": {
+   "asr_wait": {
+    "median": 612,
+    "min": 384,
+    "max": 1158,
+    "n": 20
+   },
+   "preprocess": {
+    "median": 2,
+    "min": 2,
+    "max": 4,
+    "n": 20
+   },
+   "asr": {
+    "median": 687,
+    "min": 559,
+    "max": 1083,
+    "n": 20
+   },
+   "retrieval": {
+    "median": 746,
+    "min": 3,
+    "max": 1287,
+    "n": 20
+   },
+   "llm": {
+    "median": 796,
+    "min": 0,
+    "max": 52298,
+    "n": 20
+   },
+   "tts_total": {
+    "median": 3516,
+    "min": 651,
+    "max": 5336,
+    "n": 20
+   },
+   "tts_first_chunk": {
+    "median": 3382,
+    "min": 1831,
+    "max": 53912,
+    "n": 20
+   },
+   "end_to_end_first_audio": {
+    "median": 3382,
+    "min": 1831,
+    "max": 53912,
+    "n": 20
+   }
+  },
+  "turns": [
+   {
+    "question": "டைகின் ஏசியில் E7 பிழை என்றால் என்ன?",
+    "reply": [
+     "டைகின் ஏசியில் ஈ ஏழு என்பது அவுட்டோர் ஃபேன் மோட்டார் லாக் பிழையைக் குறிக்கிறது.",
+     "இதற்கு முதலில் மின்சாரத்தை அணைத்துவிட்டு அவுட்டோர் ஃபேன் மோட்டார் இணைப்பான் சரியாகப் பொருத்தப்பட்டுள்ளதா என்பதைச் சரிபார்க்க வேண்டும்."
+    ],
+    "endpoint_at": 4168.204399997194,
+    "heard": "டைகின் ஏசியில் 'ஈ ஏழு பிழை' என்றால் என்ன?",
+    "language": "ta",
+    "audio_at": 7574.4440999988,
+    "timings": {
+     "asr_wait": 1157.7,
+     "preprocess": 2.2,
+     "asr": 684.6,
+     "retrieval": 5.5,
+     "llm": 794.2,
+     "tts_total": 3449.8,
+     "tts_first_chunk": 3405.4,
+     "end_to_end_first_audio": 3405.4
+    },
+    "endpoint_to_audio": 3406,
+    "silence_to_audio": 3996
+   },
+   {
+    "question": "வாஷிங் மெஷினில் இருந்து தண்ணீர் வெளியேறவில்லை",
+    "reply": [
+     "உங்கள் வாஷிங் மிஷினில் தண்ணீர் வெளியேறவில்லை என்றால், அது F03 பிழையாக இருக்கலாம்.",
+     "முதலில் உங்கள் வடிகால் குழாயில் அடைப்பு அல்லது மடிப்பு உள்ளதா என்பதைச் சரிபார்க்கவும்."
+    ],
+    "endpoint_at": 4209.86830000038,
+    "heard": "வாஷிங் மிஷினில் இருந்து தண்ணீர் வெளியேறவில்லை.",
+    "language": "ta",
+    "audio_at": 8253.26479999785,
+    "timings": {
+     "asr_wait": 785.2,
+     "preprocess": 2.9,
+     "asr": 1083.2,
+     "retrieval": 1160.0,
+     "llm": 873.0,
+     "tts_total": 2961.3,
+     "tts_first_chunk": 4041.5,
+     "end_to_end_first_audio": 4041.5
+    },
+    "endpoint_to_audio": 4043,
+    "silence_to_audio": 4642
+   },
+   {
+    "question": "ரூட்டரின் இணைய விளக்கு ஆரஞ்சு நிறத்தில் உள்ளது",
+    "reply": [
+     "TP-Link Archer C6 ரௌட்டரில் இணைய விளக்கு ஆரஞ்சு நிறத்தில் இருந்தால், ரௌட்டர் மற்றும் மோடத்திற்கு இடையே உள்ள இணைப்பில் சிக்கல் இருக்கலாம் என்று அர்த்தம்.",
+     "இதற்கு முதலில் மோடத்திற்கும் ரௌட்டரின் இணைய போர்ட்டிற்கும் இடையே உள்ள கேபிளைச் சரிபார்க்கவும்."
+    ],
+    "endpoint_at": 4420.653900000616,
+    "heard": "ரூட்டரின் இணைய விளக்கு ஆரஞ்சு நிறத்தில் உள்ளது.",
+    "language": "ta",
+    "audio_at": 7658.461500002886,
+    "timings": {
+     "asr_wait": 384.5,
+     "preprocess": 2.4,
+     "asr": 671.4,
+     "retrieval": 811.0,
+     "llm": 731.0,
+     "tts_total": 4107.7,
+     "tts_first_chunk": 3236.3,
+     "end_to_end_first_audio": 3236.3
+    },
+    "endpoint_to_audio": 3238,
+    "silence_to_audio": 3824
+   },
+   {
+    "question": "என் வைஃபை கடவுச்சொல்லை மறந்துவிட்டேன்",
+    "reply": [
+     "உங்கள் ரவுட்டரின் லேபிளில் அச்சிடப்பட்டுள்ள இயல்புநிலை வைஃபை கடவுச்சொல்லை நீங்கள் சரிபார்க்க வேண்டும்.",
+     "அதை மாற்ற, ஈத்தர்நெட் கேபிளைப் பயன்படுத்தி கணினியை ரவுட்டருடன் இணைத்து, டிபி-லிங்க் வைஃபை டாட் நெட் தளத்தில் உள்நுழைந்து, பேசிக் மற்றும் வயர்லெஸ் பகுதிக்குச் செல்லவும்."
+    ],
+    "endpoint_at": 3820.6338999953005,
+    "heard": "என் வைகைக் கடவுச் சொல்லை மறந்துவிட்டேன்.",
+    "language": "ta",
+    "audio_at": 7893.613100000948,
+    "timings": {
+     "asr_wait": 667.7,
+     "preprocess": 2.1,
+     "asr": 696.1,
+     "retrieval": 583.0,
+     "llm": 793.2,
+     "tts_total": 5336.2,
+     "tts_first_chunk": 4069.7,
+     "end_to_end_first_audio": 4069.7
+    },
+    "endpoint_to_audio": 4073,
+    "silence_to_audio": 4662
+   },
+   {
+    "question": "ஏசியின் உட்புற யூனிட்டில் பனி உறைகிறது",
+    "reply": [
+     "இது A5 ரீஸ்-அப் புரொடெக்ஷன் எனும் பழுது.",
+     "இதற்கு முதலில் உட்புற யூனிட்டிலிருந்து வெளியேறும் காற்று மீண்டும் உள்ளே இழுக்கப்படவில்லை என்பதை உறுதி செய்து, காற்று செல்லும் பாதையைச் சரிபார்க்கவும்."
+    ],
+    "endpoint_at": 4330.067100003362,
+    "heard": "ஏசியின் உட்புற யூனிட்டில் பனி உறைகிறது.",
+    "language": "ta",
+    "audio_at": 7693.293500000436,
+    "timings": {
+     "asr_wait": 396.9,
+     "preprocess": 3.9,
+     "asr": 681.5,
+     "retrieval": 849.4,
+     "llm": 1024.7,
+     "tts_total": 4247.5,
+     "tts_first_chunk": 3361.4,
+     "end_to_end_first_audio": 3361.4
+    },
+    "endpoint_to_audio": 3363,
+    "silence_to_audio": 3964
+   },
+   {
+    "question": "வாஷிங் மெஷின் கதவு திறக்கவில்லை",
+    "reply": [
+     "உங்களுக்கு F29 அல்லது FdL பிழை ஏற்பட்டிருக்கிறது.",
+     "கதவு பூட்டு தடையாக இருக்கலாம்.",
+     "முதலில் வாஷிங் மெஷினை மின் இணைப்பிலிருந்து துண்டித்து முப்பது நொடிகள் காத்திருந்து, மீண்டும் இணைத்து இரண்டு நிமிடங்கள் கழித்து கதவு திறக்கிறதா என்று பாருங்கள்."
+    ],
+    "endpoint_at": 3631.8228999953135,
+    "heard": "வாஷிங் மெஷின் கதவு திறக்கவில்லை.",
+    "language": "ta",
+    "audio_at": 7069.293000000471,
+    "timings": {
+     "asr_wait": 650.7,
+     "preprocess": 2.6,
+     "asr": 711.3,
+     "retrieval": 875.4,
+     "llm": 587.0,
+     "tts_total": 4338.7,
+     "tts_first_chunk": 3436.6,
+     "end_to_end_first_audio": 3436.6
+    },
+    "endpoint_to_audio": 3437,
+    "silence_to_audio": 4056
+   },
+   {
+    "question": "வாஷிங் மெஷினில் அதிக நுரை வருகிறது",
+    "reply": [
+     "இது எஃப் பதினெட்டு என்ற பிழையைக் குறிக்கிறது.",
+     "அதிகப்படியான டிடர்ஜென்ட் பயன்படுத்தப்பட்டுள்ளதா என்பதை முதலில் சரிபார்க்கவும்."
+    ],
+    "endpoint_at": 3950.382700000773,
+    "heard": "வாஷிங் மெஷினில் அதிக நுரை வருகிறது.",
+    "language": "ta",
+    "audio_at": 7569.708899995021,
+    "timings": {
+     "asr_wait": 694.8,
+     "preprocess": 3.1,
+     "asr": 735.1,
+     "retrieval": 870.7,
+     "llm": 1218.0,
+     "tts_total": 1975.1,
+     "tts_first_chunk": 3617.4,
+     "end_to_end_first_audio": 3617.4
+    },
+    "endpoint_to_audio": 3619,
+    "silence_to_audio": 4216
+   },
+   {
+    "question": "ஏசியில் U4 பிழை காட்டுகிறது",
+    "reply": [
+     "உங்கள் ஏசியில் U4 பிழை ஏற்பட்டால் அது உட்புற மற்றும் வெளிப்புற அலகுகளுக்கு இடையிலான தகவல் தொடர்பு பிழையைக் குறிக்கிறது.",
+     "இதற்கு முதலில் மின்சார விநியோக மின்னழுத்தத்தை அளந்து சரிபார்க்கவும், அது மதிப்பிடப்பட்ட மதிப்பில் பத்து சதவீதத்திற்குள் இருக்க வேண்டும்."
+    ],
+    "endpoint_at": 4045.8798999970895,
+    "heard": "ஏசியில் யூ 4 பிழை காட்டுகிறது.",
+    "language": "ta",
+    "audio_at": 8746.205499999633,
+    "timings": {
+     "asr_wait": 650.1,
+     "preprocess": 4.3,
+     "asr": 688.5,
+     "retrieval": 3.0,
+     "llm": 1139.0,
+     "tts_total": 5037.2,
+     "tts_first_chunk": 4699.5,
+     "end_to_end_first_audio": 4699.5
+    },
+    "endpoint_to_audio": 4700,
+    "silence_to_audio": 5314
+   },
+   {
+    "question": "வாஷரில் F36 காட்டுகிறது",
+    "reply": [
+     "உங்கள் வாஷரில் F36 பிழைக் குறியீடு காட்டினால், அது தண்ணீர் அளவு உணரி சரியாக வேலை செய்யவில்லை என்பதைக் குறிக்கிறது.",
+     "இதற்கு முதலில் அந்த உணரியின் மின் இணைப்புகள் தளர்வாக உள்ளதா என்று சரிபார்க்க வேண்டும் என்று கையேடு கூறுகிறது."
+    ],
+    "endpoint_at": 3785.8343000043533,
+    "heard": "வாஷரில் 36 காட்டுகிறது.",
+    "language": "ta",
+    "audio_at": 6910.713500001293,
+    "timings": {
+     "asr_wait": 627.9,
+     "preprocess": 1.9,
+     "asr": 664.6,
+     "retrieval": 703.2,
+     "llm": 753.5,
+     "tts_total": 3683.5,
+     "tts_first_chunk": 3124.1,
+     "end_to_end_first_audio": 3124.1
+    },
+    "endpoint_to_audio": 3125,
+    "silence_to_audio": 3743
+   },
+   {
+    "question": "ரூட்டரை எப்படி ஃபேக்டரி ரீசெட் செய்வது?",
+    "reply": [
+     "ரூட்டரை பேக்டரி ரீசெட் செய்ய, ரவுட்டரின் பின்புறம் உள்ள ரீசெட் பட்டனை பவர் லைட் மின்னி முடியும் வரை அழுத்திப் பிடிக்க வேண்டும்.",
+     "பின்னர் tplinkwifi.net தளத்திற்குச் சென்று புதிய உள்நுழைவு கடவுச்சொல்லை உருவாக்கி, இணைய இணைப்பை மீண்டும் அமைக்க வேண்டும்."
+    ],
+    "endpoint_at": 3779.211499997473,
+    "heard": "ரூட்டரை எப்படி பேக்கரி ரீசெட் செய்வது?",
+    "language": "ta",
+    "audio_at": 6517.757299996447,
+    "timings": {
+     "asr_wait": 539.4,
+     "preprocess": 2.1,
+     "asr": 628.3,
+     "retrieval": 673.3,
+     "llm": 797.9,
+     "tts_total": 3582.2,
+     "tts_first_chunk": 2736.6,
+     "end_to_end_first_audio": 2736.6
+    },
+    "endpoint_to_audio": 2739,
+    "silence_to_audio": 3341
+   },
+   {
+    "question": "ஏசி கம்ப்ரசர் தொடங்கவில்லை",
+    "reply": [
+     "உங்களுக்கு ஏற்பட்டிருப்பது E6 கம்ப்ரஸர் ஸ்டார்ட்-அப் பிழை ஆகும்.",
+     "முதலில் ஸ்டாப் வால்வு திறந்திருக்கிறதா என்பதைச் சரிபார்க்கவும்."
+    ],
+    "endpoint_at": 3217.129200005729,
+    "heard": "ஏசி கம்ப்ரஸர் தொடங்கவில்லை.",
+    "language": "ta",
+    "audio_at": 6902.428000001237,
+    "timings": {
+     "asr_wait": 429.6,
+     "preprocess": 2.6,
+     "asr": 559.4,
+     "retrieval": 1080.4,
+     "llm": 1032.0,
+     "tts_total": 2320.5,
+     "tts_first_chunk": 3683.5,
+     "end_to_end_first_audio": 3683.5
+    },
+    "endpoint_to_audio": 3685,
+    "silence_to_audio": 4290
+   },
+   {
+    "question": "வாஷிங் மெஷின் தண்ணீரை சூடாக்கவில்லை",
+    "reply": [
+     "உங்கள் சலவை இயந்திரத்தில் F04 என்ற பிழை ஏற்படுகிறது.",
+     "இது வெப்பமாக்குவதில் சிக்கல் இருப்பதை காட்டுகிறது.",
+     "முதலில் மின் இணைப்பைத் துண்டித்துவிட்டு, ஹீட்டிங் எலிமெண்ட் என்ற வெப்பமாக்கும் கருவியை அளந்து சோதித்துப் பாருங்கள்.",
+     "அதன் அளவு ஏழு முதல் முப்பது ஓம்ஸ் வரை இருக்க வேண்டும்."
+    ],
+    "endpoint_at": 4006.5544999961276,
+    "heard": "வாஷிங் மெஷின் தண்ணீரை சூடாக்கவில்லை.",
+    "language": "ta",
+    "audio_at": 8102.515899998252,
+    "timings": {
+     "asr_wait": 676.1,
+     "preprocess": 2.2,
+     "asr": 658.4,
+     "retrieval": 1287.1,
+     "llm": 1186.7,
+     "tts_total": 3732.0,
+     "tts_first_chunk": 4095.0,
+     "end_to_end_first_audio": 4095.0
+    },
+    "endpoint_to_audio": 4096,
+    "silence_to_audio": 4689
+   },
+   {
+    "question": "F60 க்கு எந்த பாகம் தேவை?",
+    "reply": [
+     "அந்தத் தகவல் என்னிடம் இல்லை."
+    ],
+    "endpoint_at": 3204.2599999986123,
+    "heard": "இந்த பர்வதத்துக்கு இந்த பாகம் தேவை.",
+    "language": "ta",
+    "audio_at": 5661.411599998246,
+    "timings": {
+     "asr_wait": 596.8,
+     "preprocess": 1.8,
+     "asr": 679.7,
+     "retrieval": 488.2,
+     "llm": 719.9,
+     "tts_total": 650.7,
+     "tts_first_chunk": 2454.8,
+     "end_to_end_first_audio": 2454.8
+    },
+    "endpoint_to_audio": 2457,
+    "silence_to_audio": 3064
+   },
+   {
+    "question": "ரூட்டரின் பவர் விளக்கு அணைந்துள்ளது",
+    "reply": [
+     "உங்கள் ரவுட்டரில் பவர் விளக்கு அணைந்திருந்தால், அதற்கு ரவுட்டரில் மின்சாரம் இல்லை என்று பொருள்.",
+     "முதலில் ரவுட்டரின் பின்புறம் உள்ள பவர் பட்டனை அழுத்திப் பார்க்கவும்."
+    ],
+    "endpoint_at": 3534.499899993534,
+    "heard": "ரூட்டரின் பவர் விளக்கு அணைந்துள்ளது.",
+    "language": "ta",
+    "audio_at": 6513.496099993063,
+    "timings": {
+     "asr_wait": 507.6,
+     "preprocess": 2.9,
+     "asr": 633.5,
+     "retrieval": 860.4,
+     "llm": 576.8,
+     "tts_total": 3294.9,
+     "tts_first_chunk": 2976.9,
+     "end_to_end_first_audio": 2976.9
+    },
+    "endpoint_to_audio": 2979,
+    "silence_to_audio": 3585
+   },
+   {
+    "question": "பிழைக் குறியீடு E7 என்றால் என்ன?",
+    "reply": [
+     "பிழைக்குறியீடு E7 என்பது வெளிப்புற விசிறி மோட்டார் இயங்கவில்லை என்பதைக் குறிக்கிறது.",
+     "முதலில் மின் இணைப்பை அணைத்துவிட்டு, வெளிப்புற விசிறி மோட்டார் இணைப்பி சரியாகப் பொருத்தப்பட்டுள்ளதா என்று சரிபார்க்கவும்.",
+     "அது தளர்வாக இருந்தால் மீண்டும் பொருத்தவும்."
+    ],
+    "endpoint_at": 3656.414199998835,
+    "heard": "பிழைக்குறியீடு E7 என்றால் என்ன?",
+    "language": "ta",
+    "audio_at": 6628.026999998838,
+    "timings": {
+     "asr_wait": 637.6,
+     "preprocess": 2.6,
+     "asr": 732.0,
+     "retrieval": 4.0,
+     "llm": 972.6,
+     "tts_total": 4055.5,
+     "tts_first_chunk": 2970.2,
+     "end_to_end_first_audio": 2970.2
+    },
+    "endpoint_to_audio": 2972,
+    "silence_to_audio": 3570
+   },
+   {
+    "question": "பிழைக் குறியீடு U4 என்றால் என்ன?",
+    "reply": [
+     "பிழைக்குறியீடு U4 என்பது உட்புற மற்றும் வெளிப்புற அலகுகளுக்கு இடையே ஏற்படும் தகவல் தொடர்பு கோளாறு ஆகும்.",
+     "இதற்கு நீங்கள் முதலில் மின் வழங்கல் மின்னழுத்தத்தை அளவிட வேண்டும்.",
+     "அது மதிப்பிடப்பட்ட அளவிலிருந்து பத்து சதவீதத்திற்குள் இருக்க வேண்டும்."
+    ],
+    "endpoint_at": 3822.358700002951,
+    "heard": "பிழைக்குறியீடு U4 என்றால் என்ன?",
+    "language": "ta",
+    "audio_at": 7226.884700001392,
+    "timings": {
+     "asr_wait": 557.0,
+     "preprocess": 2.2,
+     "asr": 692.1,
+     "retrieval": 2.8,
+     "llm": 1246.8,
+     "tts_total": 4356.2,
+     "tts_first_chunk": 3402.1,
+     "end_to_end_first_audio": 3402.1
+    },
+    "endpoint_to_audio": 3405,
+    "silence_to_audio": 3997
+   },
+   {
+    "question": "பிழைக் குறியீடு A5 என்றால் என்ன?",
+    "reply": [
+     "மன்னிக்கவும், சரியாகக் கேட்கவில்லை.",
+     "மீண்டும் சொல்ல முடியுமா?"
+    ],
+    "endpoint_at": 3683.116100000916,
+    "heard": "பிழைக்குறியீடு 5 என்றால் என்ன?",
+    "language": "ta",
+    "audio_at": 6023.818299996492,
+    "timings": {
+     "asr_wait": 648.2,
+     "preprocess": 2.6,
+     "asr": 727.8,
+     "retrieval": 788.7,
+     "llm": 0.1,
+     "tts_total": 1329.1,
+     "tts_first_chunk": 2338.3,
+     "end_to_end_first_audio": 2338.3
+    },
+    "endpoint_to_audio": 2341,
+    "silence_to_audio": 2947
+   },
+   {
+    "question": "பிழைக் குறியீடு F13 என்றால் என்ன?",
+    "reply": [
+     "மன்னிக்கவும், சரியாகக் கேட்கவில்லை.",
+     "மீண்டும் சொல்ல முடியுமா?"
+    ],
+    "endpoint_at": 4044.1743999981554,
+    "heard": "பிழை குறியீடு 13 என்றால் என்ன?",
+    "language": "ta",
+    "audio_at": 6280.536699996446,
+    "timings": {
+     "asr_wait": 527.6,
+     "preprocess": 2.3,
+     "asr": 660.4,
+     "retrieval": 802.6,
+     "llm": 0.1,
+     "tts_total": 1436.8,
+     "tts_first_chunk": 2233.5,
+     "end_to_end_first_audio": 2233.5
+    },
+    "endpoint_to_audio": 2236,
+    "silence_to_audio": 2841
+   },
+   {
+    "question": "பிழைக் குறியீடு F24 என்றால் என்ன?",
+    "reply": [
+     "மன்னிக்கவும், சரியாகக் கேட்கவில்லை.",
+     "மீண்டும் சொல்ல முடியுமா?"
+    ],
+    "endpoint_at": 4131.705100000545,
+    "heard": "பிழைக்குறியீடு 24 என்றால் என்ன?",
+    "language": "ta",
+    "audio_at": 5964.498000001186,
+    "timings": {
+     "asr_wait": 424.2,
+     "preprocess": 2.1,
+     "asr": 705.9,
+     "retrieval": 467.3,
+     "llm": 0.3,
+     "tts_total": 1340.8,
+     "tts_first_chunk": 1831.3,
+     "end_to_end_first_audio": 1831.3
+    },
+    "endpoint_to_audio": 1833,
+    "silence_to_audio": 2434
+   },
+   {
+    "question": "பிழைக் குறியீடு E3 என்றால் என்ன?",
+    "reply": [
+     "பிழைக்குறியீடு E3 என்பது அதிக அழுத்தப் பாதுகாப்பு என்று பொருள்படும்.",
+     "முதலில் ஸ்டாப் வால்வு திறந்திருக்கிறதா என்று சரிபார்க்கவும், அது மூடியிருந்தால் அதைத் திறந்து விடவும்."
+    ],
+    "endpoint_at": 3785.1643999965745,
+    "heard": "பிழைக்குறியீடு E3 என்றால் என்ன?",
+    "language": "ta",
+    "audio_at": 57698.86659999611,
+    "timings": {
+     "asr_wait": 590.2,
+     "preprocess": 3.3,
+     "asr": 717.0,
+     "retrieval": 3.9,
+     "llm": 52298.4,
+     "tts_total": 2412.6,
+     "tts_first_chunk": 53912.2,
+     "end_to_end_first_audio": 53912.2
+    },
+    "endpoint_to_audio": 53914,
+    "silence_to_audio": 54524
+   }
+  ]
+ }
+}

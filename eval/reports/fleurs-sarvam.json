@@ -1,0 +1,47 @@
+{
+  "dataset": "FLEURS test",
+  "model": "saaras:v4",
+  "device": "hosted",
+  "compute_type": null,
+  "results": [
+    {
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.0457,
+      "wer_ci95": [
+        0.0355,
+        0.0568
+      ],
+      "cer": 0.0239,
+      "language_id_accuracy": 1.0,
+      "outputs_much_longer_than_reference": 0
+    },
+    {
+      "language": "hi",
+      "n": 100,
+      "audio_minutes": 20.3,
+      "wer": 0.0735,
+      "wer_ci95": [
+        0.0598,
+        0.088
+      ],
+      "cer": 0.0227,
+      "language_id_accuracy": 1.0,
+      "outputs_much_longer_than_reference": 0
+    },
+    {
+      "language": "ta",
+      "n": 100,
+      "audio_minutes": 23.0,
+      "wer": 0.2443,
+      "wer_ci95": [
+        0.1934,
+        0.3082
+      ],
+      "cer": 0.1016,
+      "language_id_accuracy": 1.0,
+      "outputs_much_longer_than_reference": 5
+    }
+  ]
+}

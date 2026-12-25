@@ -381,7 +381,9 @@ class Session:
         try:
             data = base64.b64decode(encoded, validate=True)
             with trace.stage("vision"):
-                sighting = await asyncio.to_thread(read_photo, data, self.assistant.kb.graph)
+                sighting = await asyncio.to_thread(
+                    read_photo, data, self.assistant.kb.graph, self.language
+                )
         except ValueError as exc:  # binascii.Error is one too
             await self.send_json({"type": "error", "message": str(exc)})
             return

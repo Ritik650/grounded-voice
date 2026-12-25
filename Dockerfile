@@ -18,13 +18,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libgomp1 libgl1 libglib2.0-0 curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt requirements-llm.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-llm.txt
 
 # Bake every model into the image. A cold container that downloads ~200 MB on its
 # first request looks broken, and on a scale-to-zero host it does so repeatedly.
 COPY scripts/download_models.py scripts/
-COPY app/__init__.py app/config.py app/language.py app/manuals.py app/rag.py app/
+COPY app/__init__.py app/config.py app/language.py app/manuals.py app/quantities.py app/rag.py app/
 RUN python scripts/download_models.py
 
 COPY app/ app/

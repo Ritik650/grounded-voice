@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import statistics
@@ -152,7 +153,8 @@ def load_synthetic(limit: int | None = None) -> list[Sample]:
 
     samples = []
     for i, sentence in enumerate(sentences):
-        path = out_dir / f"kb_{i:03d}.wav"
+        # Named after the text, so an edited manual is never scored against an old recording.
+        path = out_dir / f"kb_{hashlib.sha256(sentence.encode()).hexdigest()[:12]}.wav"
         if not path.exists():
             audio = tts.synthesize(sentence).astype("float32") / 32767.0
             write_wav(path, audio, tts.sample_rate)

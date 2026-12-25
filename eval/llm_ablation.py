@@ -1,0 +1,292 @@
+"""The retrieval ablation again, with Gemini writing the answer for every method.
+
+    python -m eval.llm_ablation --json eval/reports/rag-gemini.json
+    python -m eval.llm_ablation --questions eval/questions/held_out.jsonl --methods agentic
+
+Each method hands Gemini the passages it found and the same prompt the assistant uses, so a
+difference between rows is a difference in what was found. There is no fallback here: when
+Gemini is rate limited the run waits and asks again, and a question it never answers is
+reported as failed, never filled in by another method. Waiting does not help once the daily
+quota is gone; a later run repeats only what is missing, since every reply is cached.
+
+`agentic` runs the assistant's own code path. Some of its replies involve no model by design
+(refusing an unknown code, asking which device); those are counted separately.
+
+A second model then judges each answer:
+  faithful  share of the answer's factual claims that the retrieved passages support
+  correct   the answer agrees with the gold section and states every required fact
+Refusals make no claims, so they are left out of `faithful`, and count as wrong for `correct`
+when the question had an answer.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import random
+import re
+import statistics
+import sys
+import tempfile
+import threading
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from app import llm
+from app.agent import Agent, Plan, render_context
+from app.config import ROOT, settings
+from app.language import phrase
+from app.rag import Chunk, KnowledgeBase
+from eval.rag_eval import METHODS, load_questions
+
+CACHE = ROOT / "data" / "eval" / "llm-cache"
+RETRY = (429, 500, 502, 503, 504)
+SPACING_S = 4.2  # the free tier allows about 15 requests a minute per model
+
+JUDGE = """You are checking a voice assistant for repair technicians. Be strict and literal.
+
+QUESTION: {question}
+
+PASSAGES the assistant was given:
+{context}
+
+REFERENCE, the correct manual section(s):
+{gold}
+
+FACTS the answer must state: {facts}
+
+ANSWER: {answer}
+
+Reply with JSON only:
+{{"claims": <number of separate factual claims in ANSWER>,
+ "supported": <how many of those claims PASSAGES directly support>,
+ "correct": <true if ANSWER answers QUESTION, agrees with REFERENCE and states every one of
+ FACTS; wording, language, and numbers written as words do not matter>,
+ "problem": "<the first unsupported or wrong claim, or empty>"}}"""
+
+
+class Gemini:
+    """One completion per prompt, cached on disk so an interrupted run resumes for free."""
+
+    def __init__(self, model: str):
+        from google import genai
+
+        self.model = model
+        self._client = genai.Client(api_key=settings.gemini_api_key)
+        self.waits = Counter()
+        self._lock = threading.Lock()
+        self._next = 0.0
+        CACHE.mkdir(parents=True, exist_ok=True)
+
+    def _wait_turn(self) -> None:
+        with self._lock:
+            start = max(time.monotonic(), self._next)
+            self._next = start + SPACING_S
+        time.sleep(max(0.0, start - time.monotonic()))
+
+    def __call__(self, prompt: str, as_json: bool = False) -> str | None:
+        key = hashlib.sha256(f"{self.model}\n{prompt}".encode()).hexdigest()[:24]
+        path = CACHE / f"{key}.txt"
+        if path.exists():
+            return path.read_text(encoding="utf-8")
+        for attempt in range(12):
+            self._wait_turn()
+            try:
+                config = {"temperature": 0.0, "http_options": {"timeout": 60_000}}
+                if as_json:
+                    config["response_mime_type"] = "application/json"
+                response = self._client.models.generate_content(
+                    model=self.model, contents=prompt, config=config
+                )
+                text = (response.text or "").strip()
+                if text:
+                    path.write_text(text, encoding="utf-8")
+                    return text
+            except Exception as exc:
+                code = llm._status_code(exc)
+                timed_out = "timeout" in type(exc).__name__.lower()
+                if code not in RETRY and not timed_out:
+                    raise
+                with self._lock:
+                    self.waits[code or "timeout"] += 1
+                if "PerDay" in str(exc):
+                    self.waits["daily quota used up"] += 1
+                    return None
+                asked = re.search(r"retryDelay\W+(\d+)", str(exc))
+                delay = int(asked.group(1)) if asked else min(60, 2**attempt)
+                time.sleep(delay + random.random() * 2)
+        return None
+
+
+class CachedBackend:
+    """Gives the agent the same retrying client the answers use."""
+
+    name = "gemini"
+
+    def __init__(self, model: Gemini):
+        self._model = model
+
+    def raw(self, prompt: str) -> str:
+        if (text := self._model(prompt)) is None:
+            raise ConnectionError("no reply from Gemini")
+        return text
+
+
+def find(method: str, question: str, kb: KnowledgeBase, agent: Agent) -> Plan:
+    if method == "agentic":
+        return agent.plan(question, backend="gemini")
+    if method == "graph":
+        found = kb.graph.link(question)
+        issues = found.issues or [
+            i for part in found.parts for i in kb.graph.issues_fixed_with(part, found.category)
+        ]
+        issues = [] if found.other_brand else issues[:5]
+        chunks = [Chunk(i.text, i.source, section=i.id) for i in issues]
+    else:
+        chunks = kb.retrieve(question, k=5, mode=method)
+    return Plan(
+        method, question, "", context=render_context(chunks), issues=[c.section for c in chunks]
+    )
+
+
+def reply_to(plan: Plan, write: Gemini) -> tuple[str | None, str]:
+    """(reply, who wrote it)"""
+    if plan.reply is not None:
+        return " ".join(plan.sentences("gemini")), "rules"
+    if not plan.context:
+        language = plan.language or llm.detect_text_language(plan.question)
+        return phrase("no_context", language), "rules"
+    text = write(llm.build_prompt(plan.question, plan.context))
+    if text is None:
+        return None, "failed"
+    if plan.route != "search" and not plan.draft:
+        return " ".join(llm.split_sentences(text)), "gemini"  # a baseline: no self-check
+    kept = []
+    for sentence in llm.split_sentences(text):
+        if not plan.accepts(sentence):
+            break
+        kept.append(sentence)
+    if kept:
+        return " ".join(kept), "gemini"
+    return " ".join(plan.fallback("gemini")), "composed"
+
+
+def judge_one(row: dict, plan: Plan, reply: str, kb: KnowledgeBase, judge: Gemini) -> dict:
+    gold = "\n\n".join(kb.graph.issues[g].text for g in row["gold"]) or "(none: must be refused)"
+    raw = judge(
+        JUDGE.format(
+            question=row["question"],
+            context=plan.context or "(none)",
+            gold=gold,
+            facts="; ".join(row.get("must_include") or []) or "(none listed)",
+            answer=reply,
+        ),
+        as_json=True,
+    )
+    try:
+        verdict = json.loads(raw or "")
+        claims, backed = int(verdict["claims"]), int(verdict["supported"])
+    except (ValueError, KeyError, TypeError):
+        return {"faithful": None, "correct": None, "problem": "judge gave no usable verdict"}
+    return {
+        "faithful": min(1.0, backed / claims) if claims else None,
+        "correct": bool(verdict.get("correct")),
+        "problem": str(verdict.get("problem") or ""),
+    }
+
+
+def evaluate(method, rows, kb, agent, write, judge, lock) -> dict:
+    def one(row: dict) -> dict:
+        with lock:  # embedding models are not built for concurrent use
+            plan = find(method, row["question"], kb, agent)
+        reply, author = reply_to(plan, write)
+        gold, sections = row["gold"], plan.issues[:5]
+        result = {
+            "id": row["id"],
+            "kind": row["kind"],
+            "answerable": bool(gold),
+            "author": author,
+            "retrieved": sections,
+            "reply": reply,
+            "recall": len(set(gold) & set(sections)) / len(gold) if gold else None,
+        }
+        if reply is None:
+            return result
+        result["refused"] = llm.is_refusal(reply)
+        if result["refused"]:
+            result |= {"faithful": None, "correct": not gold, "problem": ""}
+        elif author == "rules" and plan.route == "clarify":
+            result |= {"faithful": None, "correct": False, "problem": "asked which device"}
+        else:
+            result |= judge_one(row, plan, reply, kb, judge)
+        return result
+
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(one, rows))
+    return {"summary": summarize(results), "results": results}
+
+
+def summarize(results: list[dict]) -> dict:
+    def mean(key, keep=lambda r: True):
+        values = [r[key] for r in results if r.get(key) is not None and keep(r)]
+        return round(statistics.fmean(values), 3) if values else None
+
+    kinds = dict.fromkeys(r["kind"] for r in results if r["answerable"])
+    return {
+        "n": len(results),
+        "written_by": dict(Counter(r["author"] for r in results)),
+        "recall_at_5": {k: mean("recall", lambda r, k=k: r["kind"] == k) for k in kinds},
+        "correct": {k: mean("correct", lambda r, k=k: r["kind"] == k) for k in kinds}
+        | {"all": mean("correct", lambda r: r["answerable"])},
+        "faithful": mean("faithful"),
+        "faithful_n": sum(r.get("faithful") is not None for r in results),
+        "refused_out_of_kb": mean("refused", lambda r: not r["answerable"]),
+        "false_refusals": mean("refused", lambda r: r["answerable"]),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--methods", default=",".join(METHODS))
+    parser.add_argument("--questions", type=Path, help="JSONL; default: the test split")
+    parser.add_argument("--judge", default="gemini-3.1-flash-lite")
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--split", default="test")
+    parser.add_argument("--json", type=Path)
+    args = parser.parse_args()
+
+    if args.questions:
+        lines = args.questions.read_text(encoding="utf-8").splitlines()
+        rows = [r for line in lines if line.strip() and (r := json.loads(line))["question"]]
+        if not rows:
+            print(f"{args.questions} has no questions yet.")
+            return 1
+    else:
+        rows = load_questions(args.split)
+    rows = rows[: args.limit]
+
+    write, judge = Gemini(settings.gemini_model), Gemini(args.judge)
+    llm.get_llm.cache_clear()
+    llm.BACKENDS["gemini"] = lambda: CachedBackend(write)
+    kb = KnowledgeBase()
+    kb.ingest_directory()
+    agent = Agent(kb, Path(tempfile.mkdtemp()) / "tickets.jsonl")
+    lock = threading.Lock()
+    report = {"answers": write.model, "judge": judge.model, "methods": {}}
+    for method in args.methods.split(","):
+        report["methods"][method] = evaluate(method, rows, kb, agent, write, judge, lock)
+        print(f"{method:8}", json.dumps(report["methods"][method]["summary"]), flush=True)
+    report["retries"] = {"answers": dict(write.waits), "judge": dict(judge.waits)}
+    print("retries", report["retries"])
+    if args.json:
+        args.json.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", "utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

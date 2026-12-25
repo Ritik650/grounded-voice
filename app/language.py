@@ -15,6 +15,8 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from .quantities import latin_codes
+
 
 @dataclass(frozen=True)
 class Language:
@@ -59,6 +61,16 @@ PHRASES = {
         "en": "Sorry, I didn't catch that. Could you repeat it?",
         "hi": "माफ़ कीजिए, मैं ठीक से सुन नहीं पाया। क्या आप दोबारा बोलेंगे?",
         "ta": "மன்னிக்கவும், சரியாகக் கேட்கவில்லை. மீண்டும் சொல்ல முடியுமா?",
+    },
+    "photo_question": {
+        "en": "What does {code} mean on the {device}?",
+        "hi": "{device} पर {code} का क्या मतलब है?",
+        "ta": "{device} {code} என்றால் என்ன?",
+    },
+    "photo_question_no_device": {
+        "en": "What does {code} mean?",
+        "hi": "{code} का क्या मतलब है?",
+        "ta": "{code} என்றால் என்ன?",
     },
     "photo_unclear": {
         "en": "I could not read a fault code in that photo. Please take it closer, or tell me the code.",
@@ -122,10 +134,10 @@ GLOSSARY = {
 
 
 def gloss(text: str) -> str:
-    """`text`, with English keywords appended for the routing words it contains."""
+    """`text` with its codes in Latin letters and English keywords for its routing words."""
     if detect_text_language(text) == "en":
         return text
-    text = unicodedata.normalize("NFC", text)
+    text = latin_codes(text)
     words = [
         word
         for pattern, word in GLOSSARY.items()
@@ -162,4 +174,6 @@ def phrase(key: str, language: str = "en") -> str:
 
 
 def is_phrase(key: str, text: str) -> bool:
-    return text.strip() in PHRASES[key].values()
+    """Is `text` this phrase, or one sentence of it? Replies are streamed by sentence."""
+    text = text.strip()
+    return len(text) > 5 and any(text in option for option in PHRASES[key].values())
