@@ -1,0 +1,44 @@
+{
+  "dataset": "FLEURS test",
+  "model": "deepdml/faster-whisper-large-v3-turbo-ct2",
+  "device": "cuda",
+  "compute_type": "int8_float16",
+  "results": [
+    {
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.0443,
+      "wer_ci95": [
+        0.0343,
+        0.0538
+      ],
+      "cer": 0.0225,
+      "language_id_accuracy": 1.0
+    },
+    {
+      "language": "hi",
+      "n": 100,
+      "audio_minutes": 20.3,
+      "wer": 0.329,
+      "wer_ci95": [
+        0.2927,
+        0.3649
+      ],
+      "cer": 0.1421,
+      "language_id_accuracy": 0.98
+    },
+    {
+      "language": "ta",
+      "n": 100,
+      "audio_minutes": 23.0,
+      "wer": 0.6669,
+      "wer_ci95": [
+        0.6337,
+        0.7057
+      ],
+      "cer": 0.1843,
+      "language_id_accuracy": 0.99
+    }
+  ]
+}

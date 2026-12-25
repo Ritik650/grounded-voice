@@ -47,7 +47,7 @@ async def send_audio(ws, audio: np.ndarray, realtime: bool = True) -> None:
 async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="ws://127.0.0.1:8000/ws")
-    parser.add_argument("--text", default="How much does the gigabit plan cost per month?")
+    parser.add_argument("--text", default="What does error E7 mean on the Daikin?")
     parser.add_argument(
         "--barge-in",
         action="store_true",
@@ -58,7 +58,7 @@ async def main() -> int:
 
     print("Synthesizing input audio...")
     question = make_speech(args.text)
-    interrupt = make_speech("Actually, what are your support hours?") if args.barge_in else None
+    interrupt = make_speech("Actually, which part do I need?") if args.barge_in else None
     silence = np.zeros(int(settings.sample_rate * 1.0), dtype=np.float32)
 
     async with websockets.connect(args.url, max_size=None) as ws:

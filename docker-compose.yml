@@ -26,7 +26,10 @@ services:
       QDRANT_URL: http://qdrant:6333
       LLM_BACKEND: ${LLM_BACKEND:-extractive}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      ASR_MODEL_SIZE: ${ASR_MODEL_SIZE:-base.en}
+      ASR_MODEL_SIZE: ${ASR_MODEL_SIZE:-small}
+      ASR_ENGINE: ${ASR_ENGINE:-whisper}
+      TTS_ENGINE: ${TTS_ENGINE:-auto}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
     volumes:
       # Edit the knowledge base without rebuilding the image.
       - ./data/kb:/app/data/kb:ro

@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from .config import settings
+from .language import LANGUAGES, PHRASES, detect_text_language, is_phrase, phrase
 
 log = logging.getLogger(__name__)
 
@@ -35,9 +36,9 @@ SYSTEM_PROMPT = (
     "- Expand abbreviations and symbols into words a person would say."
 )
 
-NO_CONTEXT_REPLY = "I don't have that in my knowledge base."
+NO_CONTEXT_REPLY = PHRASES["no_context"]["en"]
 
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_SENTENCE_END = re.compile(r"(?<=[.!?।])\s+")
 _WORD = re.compile(r"[a-z0-9']+")
 _CONTEXT_BLOCK = re.compile(r"^\[(\d+)\]\s*\(([^)]*)\)\s*", re.MULTILINE)
 
@@ -174,6 +175,13 @@ def format_history(history: History | None, max_chars: int = 400) -> str:
 def build_prompt(question: str, context: str, history: History | None = None) -> str:
     context_block = context.strip() or "(no relevant documents were retrieved)"
     sections = [SYSTEM_PROMPT]
+    language = detect_text_language(question)
+    if language != "en":
+        sections.append(
+            f"The user is speaking {LANGUAGES[language].name}. Answer in {LANGUAGES[language].name}, "
+            "in its own script, even though the context is in English. Keep model names, part "
+            "numbers and error codes exactly as the context writes them."
+        )
     if past := format_history(history):
         sections.append(f"{HISTORY_PREAMBLE}\n{past}")
     sections.append(f"Context:\n{context_block}")
@@ -184,6 +192,10 @@ def build_prompt(question: str, context: str, history: History | None = None) ->
 def _clip(text: str, limit: int) -> str:
     text = " ".join(text.split())
     return text if len(text) <= limit else text[:limit] + "..."
+
+
+def is_refusal(reply: str) -> bool:
+    return is_phrase("no_context", reply)
 
 
 class ExtractiveBackend:
@@ -201,6 +213,17 @@ class ExtractiveBackend:
         yield self.complete(question, context, history)
 
     def complete(self, question: str, context: str, history: History | None = None) -> str:
+        language = detect_text_language(question)
+        if language != "en":
+            # This backend can only quote, so it works in English and translates at both
+            # ends. The quote-only guarantee then holds up to translation quality.
+            from .translate import translate
+
+            reply = self.complete(translate(question, language, "en"), context)
+            if is_refusal(reply):
+                return phrase("no_context", language)
+            return translate(reply, "en", language)
+
         # History is deliberately ignored. Resolving "that one" needs a language
         # model; sentence ranking cannot do it, and splicing the previous question
         # into the term set would just pull in stale keywords and mis-rank.
@@ -452,6 +475,10 @@ def stream_sentences(
     tail = speakable(buffer)
     if tail:
         yield tail
+
+
+def split_sentences(text: str) -> list[str]:
+    return [s for part in _SENTENCE_END.split(text) if (s := speakable(part))]
 
 
 def _status_code(exc: Exception) -> int | None:

@@ -8,6 +8,7 @@ fresh clone can run the logic tests before downloading anything.
 
 from __future__ import annotations
 
+import logging
 import sys
 from pathlib import Path
 
@@ -41,6 +42,13 @@ requires_vad = pytest.mark.skipif(
 )
 
 
+@pytest.fixture(autouse=True)
+def app_logs_reach_caplog():
+    """Starting the server detaches the `app` logger from the root logger that caplog
+    reads, which would break any log assertion that happens to run afterwards."""
+    logging.getLogger("app").propagate = True
+
+
 @pytest.fixture(scope="session")
 def tts():
     from app.tts import TTS
@@ -50,9 +58,9 @@ def tts():
 
 @pytest.fixture(scope="session")
 def asr():
-    from app.asr import ASR
+    from app.asr import build_asr
 
-    return ASR()
+    return build_asr()
 
 
 @pytest.fixture(scope="session")

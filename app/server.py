@@ -5,14 +5,18 @@
 Client -> server
   binary                      raw PCM16LE mono @ `sample_rate` (see the `ready` message)
   {"type": "flush"}           end of input; force-close any in-flight utterance
+  {"type": "image", "data"}   base64 photo of a display or label, answered like a question
   {"type": "reset"}           drop buffered audio and cancel any reply in flight
 
 Server -> client
   {"type": "ready", ...}      handshake: sample rates and model names
   {"type": "vad", "state": "speech_start" | "speech_end"}
   {"type": "partial", "text"} provisional transcript; may be rewritten
-  {"type": "final", "text"}   endpointed transcript; this is what drives the answer
-  {"type": "reply", "text", "sources"}
+  {"type": "final", "text", "language", "confident"}
+                              endpointed transcript; this is what drives the answer.
+                              When not confident, the reply asks the user to repeat
+  {"type": "photo", "seen"}   what was read from the photo
+  {"type": "reply", "text"}   one per sentence; the first also has "sources" and "route"
   {"type": "audio_start", "sample_rate"}   binary frames follow, at *this* rate
   binary                      PCM16LE mono TTS audio
   {"type": "audio_end"}
@@ -38,18 +42,21 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .asr import StreamingTranscriber
+from .agent import SessionState
+from .asr import StreamingTranscriber, Transcript
 from .audio import load_audio, pcm16_to_float32, wav_bytes
 from .config import ROOT, settings
 from .llm import Turn
 from .metrics import Trace, format_table, registry
 from .pipeline import VoiceAssistant, get_assistant
 from .vad import EventType, UtteranceSegmenter
+from .vision import read_photo
 
 log = logging.getLogger(__name__)
 FRONTEND_DIR = ROOT / "frontend"
@@ -134,6 +141,9 @@ async def chat(file: UploadFile = File(...)):
         "reply": result.reply,
         "sources": result.sources,
         "grounded": result.grounded,
+        "language": result.language,
+        "needs_repeat": result.needs_repeat,
+        "route": result.route,
         "timings_ms": result.timings,
         "sample_rate": result.sample_rate,
     }
@@ -156,8 +166,9 @@ async def chat_wav(file: UploadFile = File(...)):
         base64.b64decode(audio_b64),
         media_type="audio/wav",
         headers={
-            "X-Transcript": response["transcript"],
-            "X-Reply": response["reply"],
+            # Header values are Latin-1 only, so Hindi and Tamil are percent-encoded.
+            "X-Transcript": quote(response["transcript"], safe=" ,.?!'"),
+            "X-Reply": quote(response["reply"], safe=" ,.?!'"),
         },
     )
 
@@ -180,6 +191,7 @@ class Session:
         # sharing one process must not see each other's turns. A bounded deque also
         # means a long conversation cannot grow the prompt without limit.
         self.history: deque[Turn] = deque(maxlen=max(0, settings.conversation_memory_turns))
+        self.state = SessionState()  # fault in focus, current step of a guided repair
 
         self._send_lock = asyncio.Lock()  # one writer at a time on the socket
         self._asr_lock = asyncio.Lock()  # the Whisper model is not re-entrant
@@ -202,6 +214,10 @@ class Session:
         # was sent, and when, tells us whether the client is probably still playing.
         self._playback_started: float | None = None
         self._audio_sent_s = 0.0
+
+        self._sources: list[str] = []
+        self._route = ""
+        self.language = "en"  # last language spoken; a photo has none of its own
 
     # -- messaging ------------------------------------------------------------
 
@@ -288,20 +304,62 @@ class Session:
         with trace.stage("asr_queue"):
             await self._asr_lock.acquire()
         try:
-            transcript = await asyncio.to_thread(lambda: self.assistant.transcribe(audio, trace))
+            heard = await asyncio.to_thread(self.assistant.transcribe, audio, trace)
         finally:
             self._asr_lock.release()
         self.partials.reset()
 
-        if not transcript:
+        if not heard:
             return
-        await self.send_json({"type": "final", "text": transcript})
-        self._response = asyncio.create_task(self.respond(transcript, trace))
+        await self.send_json(
+            {
+                "type": "final",
+                "text": heard.text,
+                "language": heard.language,
+                "confident": heard.confident,
+            }
+        )
+        self.language = heard.language
+        self._response = asyncio.create_task(self.respond(heard, trace))
+
+    async def on_image(self, encoded: str) -> None:
+        await self.barge_in()
+        trace = Trace(label="photo_turn")
+        try:
+            data = base64.b64decode(encoded, validate=True)
+            with trace.stage("vision"):
+                sighting = await asyncio.to_thread(read_photo, data, self.assistant.kb.graph)
+        except ValueError as exc:  # binascii.Error is one too
+            await self.send_json({"type": "error", "message": str(exc)})
+            return
+        await self.send_json({"type": "photo", "seen": sighting.seen})
+        asked = Transcript(sighting.question, language=self.language)
+        unclear = None if sighting.question else "photo_unclear"
+        self._response = asyncio.create_task(self.respond(asked, trace, unclear))
 
     # -- output ---------------------------------------------------------------
 
-    async def respond(self, question: str, trace: Trace) -> None:
+    def _reply_stream(self, heard: Transcript, trace: Trace, phrase_key: str | None = None):
+        if not heard.confident:
+            phrase_key = "repeat"
+        if phrase_key:
+            self._route = phrase_key
+            return self.assistant.stream_phrase(phrase_key, heard.language, trace)
+        return self.assistant.stream_reply(
+            heard.text,
+            trace,
+            history=list(self.history),
+            state=self.state,
+            language=heard.language,
+            on_plan=self._remember_plan,
+        )
+
+    def _remember_plan(self, plan) -> None:
+        self._sources, self._route = plan.sources, plan.route
+
+    async def respond(self, heard: Transcript, trace: Trace, phrase_key: str | None = None) -> None:
         self._cancel.clear()
+        self._sources, self._route = [], ""
         loop = asyncio.get_running_loop()
         spoken: list[str] = []
 
@@ -314,9 +372,7 @@ class Session:
             started = False
             # The pipeline yields (sentence, None) once when a sentence is ready, then
             # (sentence, frame) for each of its audio frames.
-            for sentence, frame in self.assistant.stream_reply(
-                question, trace, history=list(self.history)
-            ):
+            for sentence, frame in self._reply_stream(heard, trace, phrase_key):
                 if self._cancel.is_set():
                     break
                 if frame is None:
@@ -343,11 +399,15 @@ class Session:
             # Recorded even when barge-in cut the reply short: the user heard the part
             # that was spoken, so a follow-up pronoun may well refer to it. Storing
             # nothing would leave the next turn resolving against a gap.
-            if spoken and self.history.maxlen:
-                self.history.append(Turn(user=question, assistant=" ".join(spoken)))
+            # A misheard turn is not remembered: its text is the guess we refused to use.
+            if spoken and self.history.maxlen and heard.confident:
+                self.history.append(Turn(user=heard.text, assistant=" ".join(spoken)))
 
     async def _announce(self, sentence: str, already_started: bool) -> None:
-        await self.send_json({"type": "reply", "text": sentence})
+        payload = {"type": "reply", "text": sentence}
+        if not already_started:  # sources and route describe the turn, so send them once
+            payload |= {"sources": self._sources, "route": self._route}
+        await self.send_json(payload)
         if not already_started:
             self._playback_started = time.monotonic()
             self._audio_sent_s = 0.0
@@ -395,6 +455,7 @@ class Session:
         self.segmenter = UtteranceSegmenter(vad=self.segmenter.vad)
         self.partials.reset()
         self.history.clear()
+        self.state.clear()
 
     async def flush(self) -> None:
         for event in self.segmenter.flush():
@@ -441,9 +502,12 @@ async def websocket_endpoint(websocket: WebSocket):
             elif (text := message.get("text")) is not None:
                 import json
 
-                command = json.loads(text).get("type")
+                payload = json.loads(text)
+                command = payload.get("type")
                 if command == "flush":
                     await session.flush()
+                elif command == "image":
+                    await session.on_image(str(payload.get("data", "")))
                 elif command == "reset":
                     await session.reset()
     except WebSocketDisconnect:

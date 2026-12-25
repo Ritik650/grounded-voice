@@ -23,11 +23,29 @@ class Settings(BaseSettings):
     frame_ms: int = 32  # 512 samples @ 16 kHz -- the window size Silero v5+ requires
 
     # --- ASR -----------------------------------------------------------------
-    asr_model_size: str = "base.en"
+    asr_engine: str = "whisper"  # whisper (local) | sarvam (hosted, needs a key)
+    asr_model_size: str = "small"  # must be multilingual unless asr_language is "en"
+    # Confident English skips the multilingual model: a tiny model identifies the language
+    # and base.en transcribes, in about a third of the time. On 60 FLEURS clips per
+    # language, cut to 3 s, tiny was at least 0.99 sure of real English and never above 0.93 when it
+    # mistook Hindi or Tamil for it, hence the threshold. "" disables the fast path.
+    asr_english_model: str = "base.en"
+    asr_router_model: str = "tiny"
+    asr_router_threshold: float = 0.97
     asr_device: str = "cpu"
     asr_compute_type: str = "int8"
     asr_beam_size: int = 1  # greedy; beam=5 roughly doubles latency for ~1% WER
-    asr_language: str = "en"
+    # "auto" detects per utterance, choosing only among supported_languages. Whisper
+    # knows 99 languages and confuses close pairs (spoken Hindi and Urdu are nearly the
+    # same language in different scripts), so an open choice loses turns for no benefit.
+    asr_language: str = "auto"
+    supported_languages: str = "en,hi,ta"
+
+    # off | normalize | denoise -- see app/preprocess.py and eval/noise_eval.py.
+    audio_preprocess: str = "normalize"
+    # Below these the assistant asks the user to repeat instead of answering a guess.
+    asr_min_logprob: float = -1.0
+    asr_max_no_speech: float = 0.6
 
     # --- VAD -----------------------------------------------------------------
     vad_threshold: float = 0.5
@@ -38,11 +56,19 @@ class Settings(BaseSettings):
 
     # --- Retrieval -----------------------------------------------------------
     qdrant_url: str = ":memory:"  # ":memory:" for local/CI, http://qdrant:6333 in compose
-    qdrant_collection: str = "kb"
-    embed_model: str = "BAAI/bge-small-en-v1.5"
+    # Renamed when the embedding model changed: vectors from two models can share a size,
+    # and a persistent Qdrant would then mix them without any error.
+    qdrant_collection: str = "manuals-e5"
+    # Multilingual, so a Hindi question lands near the English passage that answers it.
+    embed_model: str = "intfloat/multilingual-e5-small"
     retrieval_top_k: int = 4
     chunk_chars: int = 700
     chunk_overlap: int = 120
+
+    # Below this best-passage cosine the assistant says it does not know. Calibrated on
+    # the development questions in eval/ -- E5 cosines sit in a narrow, high band.
+    min_similarity: float = 0.84
+    tickets_path: Path = DATA_DIR / "tickets.jsonl"
 
     # Logs the transcript and the retrieved chunks with scores for every query, so a
     # wrong answer can be attributed to retrieval or to generation without guessing.
@@ -81,9 +107,20 @@ class Settings(BaseSettings):
     # 0 disables memory entirely.
     conversation_memory_turns: int = 3
 
+    # Used by the extractive backend only -- see app/translate.py.
+    translation_model: str = "JustFrederik/nllb-200-distilled-600M-ct2-int8"
+
+    # --- Sarvam (optional, hosted Indian-language speech) ----------------------
+    sarvam_api_key: str = ""
+    sarvam_stt_model: str = "saaras:v4"
+    sarvam_tts_model: str = "bulbul:v3"
+    sarvam_speaker: str = "shubh"
+
     # --- TTS -----------------------------------------------------------------
-    tts_engine: str = "auto"  # auto | piper | null
+    tts_engine: str = "auto"  # auto | piper | sarvam | null
     piper_voice: str = "en_US-lessac-medium"
+    piper_voice_hi: str = "hi_IN-rohan-medium"
+    piper_voice_ta: str = "ta_IN-google-medium"
     tts_chunk_ms: int = 200  # size of audio frames streamed back to the browser
     tts_length_scale: float = 1.0  # <1 speaks faster, shortening time-to-last-audio
 
@@ -96,9 +133,19 @@ class Settings(BaseSettings):
     def vad_model_path(self) -> Path:
         return self.models_dir / "silero_vad.onnx"
 
+    def piper_path(self, language: str = "en") -> Path:
+        voice = {"hi": self.piper_voice_hi, "ta": self.piper_voice_ta}.get(
+            language, self.piper_voice
+        )
+        return self.models_dir / "piper" / f"{voice}.onnx"
+
     @property
     def piper_model_path(self) -> Path:
-        return self.models_dir / "piper" / f"{self.piper_voice}.onnx"
+        return self.piper_path("en")
+
+    @property
+    def languages(self) -> list[str]:
+        return [code.strip() for code in self.supported_languages.split(",") if code.strip()]
 
     @property
     def frame_samples(self) -> int:

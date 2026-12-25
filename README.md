@@ -2,44 +2,115 @@
   <img src="./grounded-voice-banner.svg" alt="Real-Time Voice Assistant with Domain Grounding" width="100%"/>
 </p>
 
-# Real-Time Voice Assistant with Domain Grounding
+# Real-Time Voice Assistant for Field Technicians
 
-Talk to it; it answers out loud from a document knowledge base. Streaming ASR → hybrid retrieval → grounded answer → streaming TTS, over a single WebSocket, with voice activity detection, live partial transcripts, and barge-in.
+Ask about a fault code out loud, in English, Hindi or Tamil, and hear an answer taken from the service manual. It walks you through a repair step by step, looks up parts, files service tickets, and reads codes from a photo.
 
-Runs entirely offline on CPU. No API key required.
+Runs offline on CPU. No API key required.
 
 ```mermaid
 graph TD
-    Browser["Browser (mic + speaker)<br/>16 kHz PCM16, 32 ms frames"]
+    Browser["Browser<br/>mic, speaker, photo"]
 
     subgraph API["FastAPI WebSocket"]
-        VAD["Silero VAD<br/>endpointing + barge-in signal"]
-        ASR["faster-whisper<br/>partial transcripts (live) + final transcript"]
-        Retrieval["Hybrid retrieval<br/>dense (bge-small) + BM25, fused with RRF"]
-        LLM["LLM<br/>grounded answer, streamed sentence by sentence"]
-        TTS["Piper TTS<br/>200 ms audio frames"]
+        VAD["Silero VAD<br/>endpointing + barge-in"]
+        Pre["Preprocess<br/>high-pass, loudness"]
+        Route{"tiny Whisper:<br/>confident English?"}
+        EN["base.en"]
+        ML["Whisper small<br/>Hindi, Tamil, unsure"]
+        Vision["Photo reader<br/>OCR or Gemini"]
+        Agent["LangGraph agent"]
+        Graph["Manual graph<br/>device, code, cause, part"]
+        Search["Hybrid search<br/>multilingual E5 + BM25"]
+        Tools["Guided steps, tickets"]
+        Check["Self-check<br/>each generated sentence"]
+        TTS["Piper or Sarvam<br/>one voice per language"]
 
-        VAD --> ASR --> Retrieval --> LLM --> TTS
+        VAD --> Pre --> Route
+        Route -->|yes| EN --> Agent
+        Route -->|no| ML --> Agent
+        Vision --> Agent
+        Agent --> Graph --> TTS
+        Agent --> Tools --> TTS
+        Agent --> Search --> Check --> TTS
     end
 
-    Browser -->|mic audio| VAD
-    TTS -->|back over the same socket| Browser
-    API -.->|every stage timed| Metrics["/metrics exposes percentiles"]
+    Browser --> VAD
+    Browser --> Vision
+    TTS --> Browser
 ```
 
 ---
 
 ## What I built vs. what I used
 
-**Used (pretrained, off the shelf):** Whisper for ASR, Silero for VAD, Piper for TTS, BGE-small for embeddings. I did not train or fine-tune any of them.
+**Used (pretrained, off the shelf):** Whisper for ASR, Silero for VAD, Piper for TTS, multilingual-E5-small for embeddings, NLLB-200 for offline translation, RapidOCR for photos, LangGraph to run the agent. I did not train or fine-tune any of the models.
 
-**Built:** the streaming system around them — the VAD state machine and endpointing, the WebSocket protocol and its concurrency model, barge-in (including the part the obvious implementation gets wrong, below), sentence-level LLM→TTS pipelining, hybrid retrieval and grounding, the latency instrumentation, the evaluation harnesses, and the deployment.
+**Built:** the streaming system around them — the VAD state machine and endpointing, the WebSocket protocol and its concurrency model, barge-in (including the part the obvious implementation gets wrong, below), sentence-level LLM→TTS pipelining, language routing, hybrid retrieval, the manual graph and the agent's routing and self-check, the latency instrumentation, the evaluation harnesses, and the deployment.
 
 ---
 
 ## Measured results
 
-All numbers below were produced by the harnesses in [eval/](eval) on the machine described under [Test machine](#test-machine). Nothing here is estimated.
+All numbers below were produced by the harnesses in [eval/](eval) on the machine described under [Test machine](#test-machine). Raw reports are in [eval/reports/](eval/reports).
+
+### Speech recognition in three languages (FLEURS test, 100 clips each)
+
+The language is detected, not given. Brackets are 95% bootstrap intervals.
+
+| Model | English WER | Hindi WER | Tamil WER | Hindi / Tamil CER | Language detected |
+|---|---|---|---|---|---|
+| small (default) | 6.4% [5.2, 7.7] | 65.6% [58.4, 74.2] | 80.6% [70.2, 96.6] | 30.6% / 28.6% | 98-100% |
+| large-v3-turbo | **4.4%** [3.4, 5.4] | **32.9%** [29.3, 36.5] | **66.7%** [63.4, 70.6] | 14.2% / 18.4% | 98-100% |
+
+Hindi and Tamil are the weak point. `small` is the default only because turbo takes about 13 s per question on this CPU. On a GPU, use turbo. Vowel signs are kept when scoring; Whisper's own basic normaliser deletes them, which makes Indic error rates look lower than they are.
+
+### Decode time per spoken question (CPU, clips of about 3 s)
+
+| | English | Hindi | Tamil |
+|---|---|---|---|
+| Whisper small for everything | 3.1 s | 3.4 s | 3.3 s |
+| **Routed (what runs)** | **1.3 s** | 4.2 s | 4.1 s |
+
+`tiny` decides whether the speech is English, and only a verdict of 97% or more takes the fast `base.en` path. On 60 FLEURS clips per language, cut to 3 s, it was at least 99% sure of real English and at most 93% sure when it mistook Hindi or Tamil for it. The price is slower Hindi and Tamil turns. These runs were minutes apart on a laptop, so treat differences under a second as noise.
+
+### Noise, with and without preprocessing
+
+![WER against noise level for three preprocessing modes](docs/noise-wer.svg)
+
+| English WER, Whisper small | Clean | 20 dB | 10 dB | 5 dB |
+|---|---|---|---|---|
+| Voices, no preprocessing | 6.4% | 7.0% | 10.3% | 17.3% |
+| Voices, high-pass + loudness (default) | 6.2% | 6.9% | 10.2% | 17.3% |
+| Voices, + denoising | 6.4% | 6.4% | 11.1% | 20.3% |
+| Fan, no preprocessing | 6.4% | 6.9% | 12.9% | 22.6% |
+| Fan, high-pass + loudness (default) | 6.2% | 7.1% | 12.6% | 21.9% |
+| Fan, + denoising | 6.4% | 6.8% | 11.9% | 22.0% |
+
+Preprocessing barely matters: every difference is inside the error bars. Denoising raises the signal-to-noise ratio by 3-4 dB on fan noise, yet Whisper gains little from it, and with background voices it tends to hurt. It is therefore off by default.
+
+### Retrieval ablation (99 questions)
+
+| Method | Recall@5 single | Recall@5 multi-hop | Recall@5 Hindi | Recall@5 Tamil | Answered single | Answered multi-hop | Out-of-KB refused | Wrongly refused |
+|---|---|---|---|---|---|---|---|---|
+| Dense | 95% | 93% | 90% | 74% | 68% | 5% | 77% | 49% |
+| BM25 | 93% | 99% | 29% | 29% | 72% | 10% | 77% | 55% |
+| Hybrid | **99%** | 99% | 90% | 74% | 76% | 10% | 77% | 49% |
+| Graph only | 40% | **100%** | 29% | 29% | 36% | **100%** | **100%** | 47% |
+| **Agentic (default)** | 91% | **100%** | 83% | **90%** | **80%** | **100%** | 88% | **7%** |
+
+"Answered" means the reply states every required fact. How to read this fairly:
+
+- **Search does find the multi-hop passages.** Recall is 93-99% on a knowledge base of 34 sections. What it cannot do is combine them: "which codes can a bad drain pump cause?" is spread over four sections, and only the graph joins them. The offline composer answers from the top section, so an LLM backend would narrow that gap.
+- **The questions, the manual summaries and the rules have the same author.** Expect lower numbers on questions written by someone else.
+- **The refusal threshold was tuned for the agent,** on 28 separate development questions. It sees translated Hindi and Tamil, so the same threshold treats the plain search rows harshly. On English alone they wrongly refuse 27%, against 4% for the agent.
+- **Known misses:** "how much does a Daikin cost", "my fridge is not cooling" and "washer warranty period" get a fault answer instead of a refusal.
+
+Reproduce: `python -m eval.rag_eval`, `python -m eval.multilingual_wer --model small`, `python -m eval.noise_eval`, `python -m eval.asr_latency --models routed,small`
+
+### The original English-only build
+
+The LibriSpeech, latency and before/after numbers from here to the end of this section were measured on the earlier version (`base.en` only, BGE-small embeddings, no agent). They still describe the English fast path's accuracy, but not today's end-to-end latency. In one live session with the current build, the time from end of speech to first audio was 2.4-3.6 s in English, 7.4 s for a Hindi answer and 5.7 s for a Tamil refusal. The Tamil question was refused because it was misheard.
 
 ### ASR accuracy — LibriSpeech test-clean
 
@@ -51,7 +122,7 @@ All numbers below were produced by the harnesses in [eval/](eval) on the machine
 | **base.en** (default) | **3.30%** | **3.35%** | **466 ms** | **0.054×** |
 | small.en | 2.71% | 3.27% | 1485 ms | 0.172× |
 
-`small.en` buys 0.59 points of WER for 3.2× the decode time. In a conversation that trade is bad: the extra second of silence is more noticeable than the occasional misheard word, and the errors it fixes are mostly proper nouns, which the KB vocabulary hint (below) already helps with. **base.en** is the default for that reason.
+`small.en` buys 0.59 points of WER for 3.2× the decode time. In a conversation that trade is bad: the extra second of silence is more noticeable than the occasional misheard word, and the errors it fixes are mostly proper nouns, which the KB vocabulary hint (below) already helps with. **base.en** is the English model for that reason.
 
 Reproduce: `python -m eval.wer_eval --dataset librispeech --limit 300 --model base.en`
 
@@ -111,11 +182,11 @@ That was not the end of it. The same build in a CPU-limited container showed `as
 ```bash
 python -m venv .venv && .venv/Scripts/activate      # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-python scripts/download_models.py                    # Silero VAD + Piper voice, ~65 MB
+python scripts/download_models.py                    # every model, ~1.8 GB
 uvicorn app.server:app --port 8000
 ```
 
-Open http://localhost:8000, click **Start**, and talk. Startup takes ~9 s before the server reports healthy: it ingests the knowledge base and warms every model first, because ONNX Runtime's first inference costs ~7.7 s for Piper alone and no user should pay that on their first question.
+Open http://localhost:8000, click **Start**, and talk. Startup takes a while before the server reports healthy: it ingests the knowledge base and warms every model first, because ONNX Runtime's first inference costs ~7.7 s for Piper alone and no user should pay that on their first question.
 
 **Use headphones, or leave `echoCancellation` on.** Without one or the other the mic hears the assistant through the speakers, the VAD fires, and it interrupts itself in a loop.
 
@@ -125,13 +196,13 @@ Docker:
 docker compose up --build        # app on :8000, Qdrant on :6333
 ```
 
-The image is **1.55 GB** and every model is baked in, so a cold container is healthy in ~20 s and downloads nothing on its first request. Verified: built, run, and driven through both a batch turn and a streaming turn (846–939 ms end to end).
+Every model is baked into the image. The multilingual models add roughly 1.4 GB to the original 1.55 GB image; the new image has not been built and measured yet.
 
 ### Other entry points
 
 ```bash
 # Batch turn: audio file in, spoken answer out.
-# No recording handy? Make one: python scripts/make_sample.py "how much is the gigabit plan"
+# No recording handy? Make one: python scripts/make_sample.py "what does error E7 mean on the Daikin"
 curl -F file=@data/samples/question.wav http://localhost:8000/chat/wav -o answer.wav
 
 # Watch the streaming protocol without a browser (also tests barge-in)
@@ -150,7 +221,13 @@ Everything is in [app/config.py](app/config.py) and overridable by environment v
 | Setting | Default | Notes |
 |---|---|---|
 | `LLM_BACKEND` | `extractive` | `extractive` \| `gemini` \| `ollama` |
-| `ASR_MODEL_SIZE` | `base.en` | see the WER table |
+| `ASR_MODEL_SIZE` | `small` | must be multilingual; see the WER table |
+| `ASR_ENGLISH_MODEL` | `base.en` | fast path for confident English; empty disables it |
+| `ASR_ENGINE`, `TTS_ENGINE` | `whisper`, `auto` | `sarvam` uses the hosted models (needs `SARVAM_API_KEY`) |
+| `SUPPORTED_LANGUAGES` | `en,hi,ta` | detection chooses only among these |
+| `AUDIO_PREPROCESS` | `normalize` | `off` \| `normalize` \| `denoise` |
+| `ASR_MIN_LOGPROB`, `ASR_MAX_NO_SPEECH` | `-1.0`, `0.6` | beyond these it asks you to repeat |
+| `MIN_SIMILARITY` | `0.84` | below this it says it does not know |
 | `QDRANT_URL` | `:memory:` | or `http://localhost:6333` to persist |
 | `VAD_MIN_SILENCE_MS` | `600` | end-of-utterance hangover; raise if it cuts you off |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | see the Gemini notes below |
@@ -161,7 +238,7 @@ Everything is in [app/config.py](app/config.py) and overridable by environment v
 
 ### Diagnosing a wrong answer
 
-A wrong spoken answer has three causes that are indistinguishable from the outside: ASR misheard the question, retrieval missed the passage, or the model ignored a passage it was given. `DEBUG_RETRIEVAL=true` prints all three inputs per turn:
+A wrong spoken answer has three causes that are indistinguishable from the outside: ASR misheard the question, retrieval missed the passage, or the model ignored a passage it was given. `DEBUG_RETRIEVAL=true` prints all three inputs per turn. This example, and the Gemini and memory examples below, come from the earlier version's internet-provider knowledge base:
 
 ```
 [retrieval] transcript: 'my router light is blinking amber'
@@ -170,7 +247,7 @@ A wrong spoken answer has three causes that are indistinguishable from the outsi
   3. rrf=0.5333  troubleshooting.md  Run a speed test from a device connected by ethernet cable...
 ```
 
-Read it top down. If the transcript is wrong, it is an ASR problem — try `ASR_MODEL_SIZE=small.en`. If the transcript is right but the passage you expected is absent, it is retrieval — check chunking and the KB wording. If the right passage is sitting at rank 1 and the answer still ignored it, it is generation — switch backend or adjust the prompt.
+Read it top down. If the transcript is wrong, it is an ASR problem — try `ASR_ENGLISH_MODEL=small.en` for English or `ASR_MODEL_SIZE=large-v3-turbo` for Hindi and Tamil. If the transcript is right but the passage you expected is absent, it is retrieval — check chunking and the KB wording. If the right passage is sitting at rank 1 and the answer still ignored it, it is generation — switch backend or adjust the prompt.
 
 Scores are Reciprocal Rank Fusion scores, not similarities: comparable *within* a query, meaningless as an absolute threshold across queries. A query the KB cannot answer shows up as a flat, low spread (the out-of-domain "what is the capital of France" tops out at 0.5000 here) rather than as a zero.
 
@@ -215,15 +292,34 @@ Three properties worth knowing:
 - **It is bounded** by a `deque(maxlen=N)`, so a long conversation cannot grow the prompt without limit. Each stored turn is also length-capped.
 - **History is framed as reference-resolution only**, not as a source of facts. Without that instruction the model starts treating its own earlier answers as evidence and re-asserts facts that have since dropped out of the retrieved context — which is precisely the grounding failure the retrieval layer exists to prevent.
 
-Known limitation: memory reaches the **LLM only**. Retrieval still runs on the raw utterance, so *"how much is it"* retrieves on those four words. It works above because the KB is small enough that the right chunk is still in the top-k; on a larger corpus the retrieval step would need the same treatment (query rewriting from history), which is not implemented here. The extractive backend ignores history entirely — resolving "it" needs a language model.
+The agent also remembers the fault being discussed, so *"which part do I order?"* is rewritten to name the device and code before anything is looked up. This works without a language model.
+
+### The agent
+
+Each turn runs a small LangGraph state machine ([app/agent.py](app/agent.py)):
+
+| Route | Trigger | What happens |
+|---|---|---|
+| lookup | a fault code, or "which codes need part X" | graph traversal |
+| guide | "walk me through it", then next / repeat / back / stop | one step at a time, position kept per session |
+| ticket | "create a service ticket" | appended to `data/tickets.jsonl`, a stand-in for a real ticketing API |
+| clarify | a code two devices share (F3 and F03 sound the same) | asks which device, then resumes the question |
+| search | anything else | hybrid search, retried more widely if empty |
+| refuse | an unknown brand or code, or nothing close enough | says it does not know |
+
+Routing is rules rather than an LLM call: every trigger is concrete, it costs a few milliseconds, and it works offline. Generated answers go through a self-check before they are spoken. Every number and code must appear in the retrieved text, and so must half of the content words in English. An unsupported first sentence triggers one wider search, then a refusal. For Hindi and Tamil only numbers and codes can be checked.
+
+### Photos
+
+The page's **Send photo** button reads a code or model number from a display or label and asks the agent about it. Without a key it uses local OCR, which reads printed and on-screen text but not seven-segment displays or blinking lights. With `GEMINI_API_KEY` set it uses Gemini vision. OCR has been tested on rendered labels, not on real photographs.
 
 ---
 
 ## Design notes
 
-**Torch-free by construction.** faster-whisper runs on CTranslate2; Silero VAD, Piper, and the embedding models run on ONNX Runtime. Nothing in the stack needs PyTorch, which keeps the image near 2 GB instead of ~6 GB and cuts cold start substantially. This is why the code talks to Silero's ONNX graph directly instead of using the `silero-vad` package, which pulls in torch + torchaudio (~2.5 GB) to wrap a 2 MB file, and why embeddings come from `fastembed` rather than `sentence-transformers`.
+**Torch-free by construction.** faster-whisper runs on CTranslate2; Silero VAD, Piper, and the embedding models run on ONNX Runtime. Nothing in the stack needs PyTorch, which keeps several gigabytes out of the image and cuts cold start substantially. This is why the code talks to Silero's ONNX graph directly instead of using the `silero-vad` package, which pulls in torch + torchaudio (~2.5 GB) to wrap a 2 MB file, and why embeddings come from `fastembed` rather than `sentence-transformers`.
 
-**Retrieval is hybrid.** Voice queries arrive through ASR, so they carry transcription noise and conversational phrasing while the KB is written in documentation register. Dense embeddings bridge that paraphrase gap; BM25 catches the exact identifiers — plan names, policy names — that dense vectors blur. Reciprocal Rank Fusion merges the two rankings without needing a calibrated score mapping between them.
+**Retrieval is hybrid.** Voice queries arrive through ASR, so they carry transcription noise and conversational phrasing while the KB is written in documentation register. Dense embeddings bridge that paraphrase gap; BM25 catches the exact identifiers — fault codes, model numbers — that dense vectors blur. Reciprocal Rank Fusion merges the two rankings without needing a calibrated score mapping between them.
 
 **Grounding starts at ASR, not at the LLM.** The KB's proper nouns are extracted and passed to Whisper as an `initial_prompt`. If ASR writes "a roar of bank" for "Aurora Bank", no amount of retrieval quality recovers that turn. The worst LibriSpeech utterances in the eval above are all proper nouns, which is the same failure in the open domain.
 
@@ -234,7 +330,7 @@ Known limitation: memory reaches the **LLM only**. Retrieval still runs on the r
 ## Testing
 
 ```bash
-pytest tests/ -v          # 56 tests, ~20 s
+pytest tests/ -v          # 168 tests, a few minutes
 ruff check app eval tests scripts
 ```
 
@@ -246,17 +342,23 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) lints, runs the suite,
 
 ## Limitations
 
-- **CPU latency floor.** ~1 s from end of speech to first audio. ASR and TTS are ~97% of it. A GPU or a smaller distilled ASR model is the next real win; there is little left to shave in the orchestration.
+- **CPU latency.** 2.4-3.6 s from end of speech to first audio in English and longer in Hindi and Tamil, mostly speech recognition. A GPU or a smaller distilled ASR model is the next real win; there is little left to shave in the orchestration.
 - **The default answer backend is extractive**, with the lexical failure mode shown above. Use Gemini or Ollama for answer quality.
-- **Accent and noise robustness are untested.** LibriSpeech test-clean is read speech from a quiet room. Expect materially worse WER on accented, noisy, or telephone audio. Reporting a number for that would require a test set I do not have.
+- **Hindi and Tamil recognition is weak** with the default model. Misheard words cause wrong refusals.
+- **Offline Hindi and Tamil answers are machine translated** and sometimes wrong. In testing, a "kinked" drain hose became a "teased" one in Tamil. Do not rely on them for safety instructions; use an LLM backend or have the text reviewed. NLLB-200 is also licensed for non-commercial use only.
+- **Not tested against live services:** Sarvam speech and Gemini vision are written to their documentation and tested with mocked or offline inputs only.
+- **Live partial transcripts switch themselves off** on slower CPUs, including the test machine.
+- **No order numbers.** The manuals name the part but give no catalogue number, so neither does the assistant.
 - **Barge-in depends on echo cancellation.** No server-side AEC; the browser's `echoCancellation` or headphones do that job.
 - **Whisper is not a streaming model.** Partial transcripts are re-decodes of the growing buffer, so earlier words can be rewritten as more audio arrives. Only the endpointed final transcript drives an answer.
 - **One worker.** Each worker loads its own copy of every model, and a WebSocket session is pinned to the worker that accepted it. Scaling means more containers, not more workers.
 
 ## Test machine
 
-Windows 11, Python 3.13, CPU only (no CUDA). All models int8/ONNX. Numbers on a GPU or a different CPU will differ; rerun the harnesses rather than quoting these.
+Windows 11, Python 3.13, CPU only for the app and all latency figures. The FLEURS and noise accuracy runs used an RTX 3050 with the same models in int8_float16. Numbers on a GPU or a different CPU will differ; rerun the harnesses rather than quoting these.
 
 ## Knowledge base
 
-[data/kb/](data/kb) contains support documents for "Meridian Broadband", a fictional ISP invented for this demo. Drop your own `.md` or `.txt` files in and restart to re-index.
+[data/kb/](data/kb) covers three devices: Daikin FTK-B air conditioners, Whirlpool WFW3090 and WFW5090 washers, and the TP-Link Archer C6 router. The text restates facts from the manufacturers' public manuals, linked at the top of each file, and covers a selection of their fault codes. It is not affiliated with or endorsed by them.
+
+To add a device, follow the same layout (`Device:`, `Models:`, then a `##` section per fault with Meaning, Causes, Steps and Parts) and it joins the graph on restart. Ordinary `.md` and `.txt` files are indexed for search only.

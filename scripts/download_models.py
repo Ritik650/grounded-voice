@@ -17,7 +17,7 @@ SILERO_VAD = (
     "https://raw.githubusercontent.com/snakers4/silero-vad/master/"
     "src/silero_vad/data/silero_vad.onnx"
 )
-PIPER_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium"
+PIPER_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
 
 
 def fetch(url: str, dest: Path) -> None:
@@ -31,25 +31,51 @@ def fetch(url: str, dest: Path) -> None:
     tmp.replace(dest)
 
 
+def piper_url(voice: str) -> str:
+    """en_US-lessac-medium -> .../en/en_US/lessac/medium/en_US-lessac-medium.onnx"""
+    locale, name, quality = voice.split("-")
+    return f"{PIPER_BASE}/{locale.split('_')[0]}/{locale}/{name}/{quality}/{voice}.onnx"
+
+
 def main() -> int:
-    voice = sys.argv[1] if len(sys.argv) > 1 else "en_US-lessac-medium"
+    from app.config import settings
+
+    voices = sys.argv[1:] or [
+        settings.piper_voice,
+        settings.piper_voice_hi,
+        settings.piper_voice_ta,
+    ]
     print("Downloading models...")
     fetch(SILERO_VAD, MODELS / "silero_vad.onnx")
-    fetch(f"{PIPER_BASE}/{voice}.onnx", MODELS / "piper" / f"{voice}.onnx")
-    fetch(f"{PIPER_BASE}/{voice}.onnx.json", MODELS / "piper" / f"{voice}.onnx.json")
+    for voice in voices:
+        fetch(piper_url(voice), MODELS / "piper" / f"{voice}.onnx")
+        fetch(piper_url(voice) + ".json", MODELS / "piper" / f"{voice}.onnx.json")
 
     # Pull the embedding + BM25 models into the fastembed cache now, for the same
     # reason: a cold container should not download anything on its first request.
     try:
         from fastembed import SparseTextEmbedding, TextEmbedding
 
-        from app.config import settings
+        from app.rag import register_models
 
         print("  cache   embedding models")
+        register_models()
         TextEmbedding(settings.embed_model)
         SparseTextEmbedding("Qdrant/bm25")
     except ImportError:
         print("  skip    embedding cache (fastembed not installed yet)")
+
+    # Whisper, and the translator the offline backend uses for Hindi and Tamil.
+    from faster_whisper.utils import download_model
+    from huggingface_hub import snapshot_download
+
+    from app.translate import MODEL_FILES
+
+    print("  cache   speech recognition and translation models")
+    for size in (settings.asr_model_size, settings.asr_english_model, settings.asr_router_model):
+        if size:
+            download_model(size)
+    snapshot_download(settings.translation_model, allow_patterns=MODEL_FILES)
 
     print("Done.")
     return 0

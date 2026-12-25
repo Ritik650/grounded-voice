@@ -1,0 +1,23 @@
+[
+  {
+    "model": "small",
+    "language": "en",
+    "median_ms": 3093,
+    "max_ms": 3111,
+    "mean_clip_s": 3.0
+  },
+  {
+    "model": "small",
+    "language": "hi",
+    "median_ms": 3393,
+    "max_ms": 3565,
+    "mean_clip_s": 3.1
+  },
+  {
+    "model": "small",
+    "language": "ta",
+    "median_ms": 3348,
+    "max_ms": 3548,
+    "mean_clip_s": 3.2
+  }
+]

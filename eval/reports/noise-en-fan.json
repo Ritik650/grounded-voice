@@ -1,0 +1,175 @@
+{
+  "model": "small",
+  "device": "cuda",
+  "noise": "fan",
+  "results": [
+    {
+      "snr_db": "clean",
+      "preprocess": "off",
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.0643,
+      "wer_ci95": [
+        0.0517,
+        0.0768
+      ],
+      "cer": 0.0293,
+      "language_id_accuracy": 1.0
+    },
+    {
+      "snr_db": "clean",
+      "preprocess": "normalize",
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.0615,
+      "wer_ci95": [
+        0.05,
+        0.073
+      ],
+      "cer": 0.0289,
+      "language_id_accuracy": 1.0
+    },
+    {
+      "snr_db": "clean",
+      "preprocess": "denoise",
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.0643,
+      "wer_ci95": [
+        0.0518,
+        0.0765
+      ],
+      "cer": 0.0302,
+      "language_id_accuracy": 1.0
+    },
+    {
+      "snr_db": "20",
+      "preprocess": "off",
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.069,
+      "wer_ci95": [
+        0.0561,
+        0.0823
+      ],
+      "cer": 0.0336,
+      "language_id_accuracy": 1.0
+    },
+    {
+      "snr_db": "20",
+      "preprocess": "normalize",
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.0713,
+      "wer_ci95": [
+        0.058,
+        0.0856
+      ],
+      "cer": 0.0343,
+      "language_id_accuracy": 1.0
+    },
+    {
+      "snr_db": "20",
+      "preprocess": "denoise",
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.0676,
+      "wer_ci95": [
+        0.0546,
+        0.0818
+      ],
+      "cer": 0.0318,
+      "language_id_accuracy": 1.0
+    },
+    {
+      "snr_db": "10",
+      "preprocess": "off",
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.1291,
+      "wer_ci95": [
+        0.1049,
+        0.155
+      ],
+      "cer": 0.0719,
+      "language_id_accuracy": 1.0
+    },
+    {
+      "snr_db": "10",
+      "preprocess": "normalize",
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.1258,
+      "wer_ci95": [
+        0.1044,
+        0.1466
+      ],
+      "cer": 0.0652,
+      "language_id_accuracy": 1.0
+    },
+    {
+      "snr_db": "10",
+      "preprocess": "denoise",
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.1193,
+      "wer_ci95": [
+        0.0976,
+        0.1417
+      ],
+      "cer": 0.0623,
+      "language_id_accuracy": 1.0
+    },
+    {
+      "snr_db": "5",
+      "preprocess": "off",
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.2255,
+      "wer_ci95": [
+        0.1885,
+        0.2659
+      ],
+      "cer": 0.1255,
+      "language_id_accuracy": 1.0
+    },
+    {
+      "snr_db": "5",
+      "preprocess": "normalize",
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.2185,
+      "wer_ci95": [
+        0.185,
+        0.2546
+      ],
+      "cer": 0.121,
+      "language_id_accuracy": 1.0
+    },
+    {
+      "snr_db": "5",
+      "preprocess": "denoise",
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.2199,
+      "wer_ci95": [
+        0.1816,
+        0.2612
+      ],
+      "cer": 0.1211,
+      "language_id_accuracy": 1.0
+    }
+  ]
+}

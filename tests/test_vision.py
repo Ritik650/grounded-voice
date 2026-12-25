@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+import base64
+import io
+
+import pytest
+from PIL import Image, ImageDraw, ImageFont
+
+from app.config import settings
+from app.manuals import ManualGraph
+from app.vision import _to_question, read_photo
+
+
+@pytest.fixture(scope="module")
+def graph():
+    return ManualGraph.from_directory(settings.kb_dir)
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch):
+    monkeypatch.setattr(settings, "gemini_api_key", "")
+
+
+def photo(*lines: str, angle: float = 0) -> bytes:
+    image = Image.new("RGB", (900, 500), (25, 30, 35))
+    draw = ImageDraw.Draw(image)
+    for i, line in enumerate(lines):
+        draw.text((80, 60 + 150 * i), line, fill=(240, 240, 230), font=ImageFont.load_default(90))
+    buffer = io.BytesIO()
+    image.rotate(angle, fillcolor=(25, 30, 35)).save(buffer, "JPEG", quality=70)
+    return buffer.getvalue()
+
+
+def test_code_and_model_are_read_from_a_label(graph):
+    sighting = read_photo(photo("WFW5090GW", "F03"), graph)
+    assert "F03" in sighting.question and "washer" in sighting.question
+
+
+def test_slightly_tilted_photo_still_reads(graph):
+    assert "E7" in read_photo(photo("DAIKIN", "ERROR E7", angle=4), graph).question
+
+
+def test_blank_photo_asks_nothing(graph):
+    assert read_photo(photo(), graph).question == ""
+
+
+def test_unknown_brand_and_code_stay_refusable(graph):
+    assert graph.link(_to_question("SAMSUNG 4C", "", graph).question).other_brand == "samsung"
+    assert graph.link(_to_question("ERROR E99", "", graph).question).unknown_codes == ["E99"]
+
+
+@pytest.mark.parametrize("data", [b"", b"not an image", b"\xff\xd8\xff" + b"0" * 50])
+def test_bad_uploads_are_rejected_cleanly(graph, data):
+    with pytest.raises(ValueError):
+        read_photo(data, graph)
+
+
+def test_oversized_upload_is_rejected_before_decoding(graph):
+    with pytest.raises(ValueError, match="6 MB"):
+        read_photo(b"0" * (7 * 1024 * 1024), graph)
+
+
+def test_photo_turn_over_the_websocket(assistant, graph, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import server
+
+    from .test_server import _drain
+
+    monkeypatch.setattr(server, "get_assistant", lambda: assistant)
+    monkeypatch.setattr(assistant.kb, "graph", graph)
+    with TestClient(server.app) as client, client.websocket_connect("/ws") as ws:
+        assert ws.receive_json()["type"] == "ready"
+        encoded = base64.b64encode(photo("WFW5090GW", "F03")).decode()
+        ws.send_json({"type": "image", "data": encoded})
+        events = _drain(ws)
+        ws.send_json({"type": "image", "data": "@@@"})
+        assert _drain(ws)[-1][0] == "error", "a bad upload must not close the session"
+    reply = next(e for kind, e in events if kind == "reply")
+    assert "F03" in reply["text"] and reply["route"] == "lookup"

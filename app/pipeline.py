@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -17,10 +17,14 @@ from pathlib import Path
 import numpy as np
 
 from . import llm
-from .asr import ASR
+from .agent import Agent, Plan, SessionState, supported, to_english
+from .asr import ASR, Transcript, build_asr
 from .audio import load_audio
 from .config import settings
+from .language import phrase
+from .manuals import ManualGraph
 from .metrics import END_TO_END, Trace, registry
+from .preprocess import preprocess
 from .rag import Chunk, KnowledgeBase
 from .tts import TTS, AudioFrame
 
@@ -59,6 +63,9 @@ class TurnResult:
     sample_rate: int = 22_050
     timings: dict[str, float] = field(default_factory=dict)
     grounded: bool = True
+    language: str = "en"
+    route: str = ""  # which branch of the agent answered
+    needs_repeat: bool = False  # heard something, but too unsure of it to answer
 
 
 class VoiceAssistant:
@@ -69,11 +76,12 @@ class VoiceAssistant:
         tts: TTS | None = None,
         llm_backend: str | None = None,
     ):
-        self.asr = asr or ASR()
+        self.asr = asr or build_asr()
         self.kb = kb or KnowledgeBase()
         self.tts = tts or TTS()
         self.llm_backend = llm_backend or settings.llm_backend
         self._asr_prompt: str | None = None
+        self.agent = Agent(self.kb)
 
     # -- setup ----------------------------------------------------------------
 
@@ -81,6 +89,8 @@ class VoiceAssistant:
         """Load the KB and pay every model's first-inference cost up front."""
         if ingest and self.kb.count() == 0:
             self.kb.ingest_directory()
+        elif not self.kb.graph.manuals:  # vectors persisted in Qdrant; the graph is not
+            self.kb.graph = ManualGraph.from_directory(settings.kb_dir)
         self.refresh_asr_prompt()
         self.warmup()
 
@@ -99,8 +109,12 @@ class VoiceAssistant:
         return self._asr_prompt
 
     def warmup(self) -> None:
-        self.asr.transcribe(np.zeros(settings.sample_rate // 2, dtype=np.float32))
+        silence = np.zeros(settings.sample_rate // 2, dtype=np.float32)
+        self.asr.transcribe(silence)  # router, plus whichever model it picks
+        self.asr.transcribe(silence, language="hi" if "hi" in settings.languages else "en")
         self.tts.warmup()
+        if settings.languages != ["en"]:
+            to_english("तैयार", "hi")  # loads the translator
         self._warmup_llm()
 
     def _warmup_llm(self) -> None:
@@ -123,33 +137,75 @@ class VoiceAssistant:
 
     # -- stages ---------------------------------------------------------------
 
-    def transcribe(self, audio: np.ndarray, trace: Trace) -> str:
+    def transcribe(self, audio: np.ndarray, trace: Trace) -> Transcript:
+        with trace.stage("preprocess"):
+            audio = preprocess(audio)
         with trace.stage("asr"):
-            return self.asr.transcribe(audio, initial_prompt=self._asr_prompt).text
+            return self.asr.transcribe_final(audio, initial_prompt=self._asr_prompt)
 
-    def retrieve(self, question: str, trace: Trace) -> tuple[str, list[Chunk]]:
+    def plan(
+        self,
+        question: str,
+        trace: Trace,
+        history: llm.History | None = None,
+        state: SessionState | None = None,
+        attempt: int = 0,
+        language: str | None = None,
+    ) -> Plan:
+        """Let the agent decide what this turn needs, retrieval included."""
         with trace.stage("retrieval"):
-            context, chunks = self.kb.context_for(question)
-        log_retrieval(question, chunks)
-        return context, chunks
+            structured = self.llm_backend == "extractive"
+            plan = self.agent.plan(question, state, history, structured, attempt, language)
+        log_retrieval(question, plan.chunks)
+        return plan
 
-    def generate(
-        self, question: str, context: str, trace: Trace, history: llm.History | None = None
-    ) -> str:
-        with trace.stage("llm"):
-            return llm.answer(question, context, backend=self.llm_backend, history=history)
-
-    def generate_sentences(
-        self, question: str, context: str, history: llm.History | None = None
+    def sentences(
+        self,
+        plan: Plan,
+        trace: Trace,
+        history: llm.History | None = None,
+        state: SessionState | None = None,
     ) -> Iterator[str]:
-        return llm.stream_sentences(question, context, backend=self.llm_backend, history=history)
+        """The reply, sentence by sentence, each checked against its sources first.
+
+        If the very first sentence is unsupported, retrieval gets one wider retry before
+        the assistant refuses. Later than that something has already been spoken, so the
+        reply simply ends at its last supported sentence.
+        """
+        if plan.reply is not None:
+            yield from plan.sentences()
+            return
+        for attempt in range(2):
+            spoken = False
+            for sentence in llm.stream_sentences(
+                plan.question, plan.context, backend=self.llm_backend, history=history
+            ):
+                if not supported(sentence, plan.context):
+                    log.info("Unsupported sentence dropped: %r", sentence)
+                    break
+                spoken = True
+                yield sentence
+            if spoken:
+                return
+            if attempt == 0:
+                retry = self.plan(plan.question, trace, history, state, attempt=1)
+                if retry.reply is not None:
+                    yield from retry.sentences()
+                    return
+                plan.chunks, plan.context, plan.sources = retry.chunks, retry.context, retry.sources
+        yield phrase("no_context", plan.language)
 
     # -- whole turns ----------------------------------------------------------
 
     def respond(self, audio: np.ndarray, synthesize: bool = True) -> TurnResult:
         """M1: one complete batch turn."""
         trace = Trace(label="batch_turn")
-        transcript = self.transcribe(audio, trace)
+        heard = self.transcribe(audio, trace)
+        # An uploaded file has not been through the VAD, so a high no-speech score means
+        # silence here. In a live session the VAD has already heard a voice, and the same
+        # score means the words were unclear (see Transcript.confident).
+        silent = heard.no_speech_prob > settings.asr_max_no_speech
+        transcript = "" if silent else heard.text
 
         if not transcript:
             trace.mark(END_TO_END)
@@ -161,8 +217,15 @@ class VoiceAssistant:
                 sample_rate=self.tts.sample_rate,
             )
 
-        context, chunks = self.retrieve(transcript, trace)
-        reply = self.generate(transcript, context, trace)
+        sources: list[str] = []
+        route = "repeat"
+        if heard.confident:
+            plan = self.plan(transcript, trace)
+            with trace.stage("llm"):
+                reply = " ".join(self.sentences(plan, trace))
+            sources, route = plan.sources, plan.route
+        else:
+            reply = phrase("repeat", heard.language)
 
         speech = None
         if synthesize and reply:
@@ -174,11 +237,14 @@ class VoiceAssistant:
         return TurnResult(
             transcript=transcript,
             reply=reply,
-            sources=sorted({c.source for c in chunks}),
+            sources=[] if llm.is_refusal(reply) else sources,
             audio=speech,
             sample_rate=self.tts.sample_rate,
             timings=trace.as_dict(),
-            grounded=bool(chunks) and reply != llm.NO_CONTEXT_REPLY,
+            grounded=bool(sources) and not llm.is_refusal(reply),
+            language=heard.language,
+            needs_repeat=not heard.confident,
+            route=route,
         )
 
     def respond_file(self, wav_in: str | Path, wav_out: str | Path | None = None) -> TurnResult:
@@ -194,6 +260,9 @@ class VoiceAssistant:
         question: str,
         trace: Trace | None = None,
         history: llm.History | None = None,
+        state: SessionState | None = None,
+        language: str | None = None,
+        on_plan: Callable[[Plan], None] | None = None,
     ) -> Iterator[tuple[str, AudioFrame | None]]:
         """M2: sentence-by-sentence generation, each sentence synthesized as it lands.
 
@@ -201,21 +270,21 @@ class VoiceAssistant:
         can display the text immediately, then its audio frames. The generator is the
         cancellation point for barge-in: the caller simply stops iterating.
 
-        `history` is supplied by the WebSocket session, so memory is per-connection.
-        Note that it reaches the LLM only: retrieval still runs on the raw utterance,
-        so a bare "and how much is that?" retrieves on those words alone.
+        `history` and `state` belong to the WebSocket session, so memory is per
+        connection. `language` overrides the reply language, for turns whose text the user
+        did not say (a photo in a Hindi conversation). `on_plan` is told the agent's decision before the first sentence.
         """
         trace = trace or Trace(label="stream_turn")
-        with trace.stage("retrieval"):
-            context, chunks = self.kb.context_for(question)
-        log_retrieval(question, chunks)
+        plan = self.plan(question, trace, history, state, language=language)
+        if on_plan:
+            on_plan(plan)
 
         # For a streaming turn the useful LLM number is time-to-first-sentence, not
         # total generation time: everything after the first sentence overlaps with TTS
         # and playback, so it never reaches the user as latency.
         llm_start = time.perf_counter()
         try:
-            for sentence in self.generate_sentences(question, context, history):
+            for sentence in self.sentences(plan, trace, history, state):
                 trace.stages.setdefault("llm", (time.perf_counter() - llm_start) * 1000)
                 yield sentence, None
                 with trace.stage("tts_total"):
@@ -226,6 +295,19 @@ class VoiceAssistant:
         finally:
             trace.stages.setdefault("llm", (time.perf_counter() - llm_start) * 1000)
             registry.record(trace)
+
+    def stream_phrase(
+        self, key: str, language: str, trace: Trace
+    ) -> Iterator[tuple[str, AudioFrame | None]]:
+        """Speak a fixed phrase, in the same (sentence, frame) shape as `stream_reply`."""
+        text = phrase(key, language)
+        yield text, None
+        with trace.stage("tts_total"):
+            for frame in self.tts.stream(text):
+                trace.mark("tts_first_chunk")
+                trace.mark(END_TO_END)
+                yield text, frame
+        registry.record(trace)
 
 
 @lru_cache(maxsize=1)

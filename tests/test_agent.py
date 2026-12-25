@@ -1,0 +1,241 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from app import llm
+from app.agent import Agent, SessionState, _numbers, supported
+from app.config import settings
+from app.language import phrase
+from app.manuals import ManualGraph
+from app.rag import KnowledgeBase
+
+
+@pytest.fixture(scope="module")
+def manuals_kb():
+    kb = KnowledgeBase(url=":memory:", collection="test_manuals")
+    kb.ingest_directory(settings.kb_dir)
+    return kb
+
+
+@pytest.fixture
+def agent(manuals_kb, tmp_path):
+    return Agent(manuals_kb, tmp_path / "tickets.jsonl")
+
+
+@pytest.fixture(scope="module")
+def graph():
+    return ManualGraph.from_directory(settings.kb_dir)
+
+
+# -- manuals and graph ------------------------------------------------------------
+
+
+def test_every_manual_section_is_complete(graph):
+    assert len(graph.manuals) == 3
+    for issue in graph.issues.values():
+        assert issue.meaning and issue.steps, f"{issue.id} is missing a field"
+
+
+def test_every_listed_part_is_named_in_its_steps(graph):
+    """A part nobody is told to replace is either a typo or a missing step."""
+    for issue in graph.issues.values():
+        steps = " ".join(issue.steps).lower()
+        for part in issue.parts:
+            head = part.lower().split()[-1]
+            assert head in steps, f"{issue.id}: {part!r} never appears in its steps"
+
+
+@pytest.mark.parametrize(
+    ("text", "codes"),
+    [
+        ("error E7", ["E7"]),
+        ("e seven on the display", ["E7"]),
+        ("E-7", ["E7"]),
+        ("the washer says F 03", ["F03"]),
+        ("wait a 5 minute break", []),
+        ("I have 2 units", []),
+    ],
+)
+def test_codes_are_read_the_way_people_say_them(graph, text, codes):
+    found = graph.link(text)
+    assert [i.code for i in found.issues] + found.unknown_codes == codes
+
+
+def test_f3_is_ambiguous_until_the_device_is_named(graph):
+    assert graph.link("F3 error").ambiguous
+    assert [i.code for i in graph.link("F3 on the washing machine").issues] == ["F03"]
+    assert [i.code for i in graph.link("F3 on RK18B").issues] == ["F3"]
+
+
+def test_longer_part_names_win(graph):
+    assert graph.link("replace the indoor fan motor").parts == ["indoor fan motor"]
+
+
+def test_reverse_traversal_collects_every_code(graph):
+    codes = {i.code for i in graph.issues_fixed_with("drain pump")}
+    assert codes == {"F03", "F18", "F24", "F26"}
+
+
+# -- routing ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("question", "route", "expected"),
+    [
+        ("What does E7 mean on my Daikin AC?", "lookup", "outdoor fan"),
+        ("E7 on an RK18B, which part do I order?", "lookup", "outdoor main PCB"),
+        ("What part do E1 and U4 share?", "lookup", "outdoor main PCB"),
+        ("F3 error", "clarify", "air conditioner or the washer"),
+        ("My Samsung washer shows F3", "refuse", "knowledge base"),
+        ("What is E99?", "refuse", "knowledge base"),
+        ("Who won the cricket world cup?", "refuse", "knowledge base"),
+        ("The washing machine will not drain", "search", "4 minutes"),
+        ("Walk me through E7", "guide", "Step 1 of 4"),
+    ],
+)
+def test_routes(agent, question, route, expected):
+    plan = agent.plan(question)
+    assert plan.route == route
+    assert expected in plan.text
+
+
+def test_follow_up_uses_the_fault_in_focus(agent):
+    session = SessionState()
+    agent.plan("What does E7 mean on my Daikin?", session)
+    assert "outdoor fan motor" in agent.plan("which part do I order?", session).text
+    # Without the session the same words have nothing to refer to.
+    assert "outdoor fan motor" not in agent.plan("which part do I order?").text
+
+
+def test_clarification_resumes_the_original_question(agent):
+    session = SessionState()
+    assert agent.plan("Which part fixes F3?", session).route == "clarify"
+    assert "drain pump" in agent.plan("the washing machine", session).text
+
+
+def test_guided_repair_keeps_its_place(agent):
+    session = SessionState()
+
+    def say(text):
+        return agent.plan(text, session).text
+
+    assert say("walk me through E7").startswith("Step 1 of 4.")
+    assert say("next").startswith("Step 2 of 4.")
+    assert say("repeat").startswith("Step 2 of 4.")
+    assert say("back").startswith("Step 1 of 4.")
+    assert say("back").startswith("Step 1 of 4."), "went before the first step"
+    for _ in range(3):
+        say("next")
+    assert say("next") == phrase("guide_done")
+    assert session.step is None
+
+
+def test_a_question_mid_guide_is_not_mistaken_for_navigation(agent):
+    session = SessionState()
+    agent.plan("walk me through E7", session)
+    assert agent.plan("what happens next if the washer shows F36", session).route == "lookup"
+
+
+def test_sessions_do_not_share_state(agent):
+    first, second = SessionState(), SessionState()
+    agent.plan("walk me through E7", first)
+    assert second.focus is None and second.step is None
+
+
+def test_ticket_is_written_with_the_fault(agent):
+    session = SessionState()
+    agent.plan("What does F03 mean on the washer?", session)
+    plan = agent.plan("create a service ticket for it", session)
+    assert plan.route == "ticket" and "number 1" in plan.text
+    ticket = json.loads(agent.tickets.path.read_text(encoding="utf-8"))
+    assert ticket["code"] == "F03" and "Drain pump" in ticket["likely_parts"]
+
+
+def test_ticket_without_a_fault_asks_instead_of_filing(agent):
+    assert agent.plan("create a service ticket").text == phrase("ticket_needs_fault")
+    assert not agent.tickets.path.exists()
+
+
+@pytest.mark.parametrize("language", ["hi", "ta"])
+def test_navigation_words_work_in_every_language(agent, language, monkeypatch):
+    monkeypatch.setattr("app.agent.localize", lambda text, lang: text)
+    monkeypatch.setattr("app.agent.to_english", lambda text, lang: text)
+    session = SessionState()
+    agent.plan("walk me through E7", session)
+    agent.plan({"hi": "अगला", "ta": "அடுத்தது"}[language], session)
+    assert session.step == 1
+
+
+def test_short_question_about_an_ordinary_document_is_not_refused(kb, tmp_path):
+    """Its similarity is below the floor that guards manual sections."""
+    plan = Agent(kb, tmp_path / "t.jsonl").plan("support hours")
+    assert plan.route == "search" and plan.reply is None and plan.chunks
+
+
+def test_reply_is_translated_one_sentence_at_a_time(agent, monkeypatch):
+    translated = []
+    monkeypatch.setattr("app.agent.localize", lambda t, lang: translated.append(t) or t)
+    sentences = agent.plan("What does E7 mean on my Daikin?").sentences()
+    next(sentences)
+    assert len(translated) == 1
+
+
+# -- self-check -------------------------------------------------------------------
+
+CONTEXT = "Measure the drain pump. It should read 15 to 60 ohms. Replace the drain pump."
+
+
+@pytest.mark.parametrize(
+    ("sentence", "ok"),
+    [
+        ("The drain pump should read 15 to 60 ohms.", True),
+        ("The drain pump should read fifteen to sixty ohms.", True),
+        ("The drain pump should read 90 ohms.", False),
+        ("The drain pump should read ninety ohms.", False),
+        ("The drain pump should read fifteen hundred ohms.", False),
+        ("Replace the one drain pump.", True),
+        ("Error E7 means the drain pump failed.", False),
+        ("Call your insurance company about the leaking roof.", False),
+        ("ड्रेन पंप 15 से 60 ओम होना चाहिए।", True),
+        ("ड्रेन पंप 90 ओम होना चाहिए।", False),
+        (phrase("no_context", "ta"), True),
+    ],
+)
+def test_supported(sentence, ok):
+    assert supported(sentence, CONTEXT) is ok
+
+
+@pytest.mark.parametrize(
+    ("text", "numbers"),
+    [
+        ("fifteen to sixty ohms", {"15", "60"}),
+        ("between fifteen and sixty", {"15", "60"}),
+        ("five hundred and ten", {"510"}),
+        ("two thousand five hundred", {"2500"}),
+        ("twenty-five", {"25"}),
+        ("this one", set()),
+        ("error E7 after 30 seconds", {"e7", "30"}),
+    ],
+)
+def test_spoken_numbers(text, numbers):
+    assert _numbers(text) == numbers
+
+
+def test_hallucinated_answer_is_never_spoken(assistant, monkeypatch):
+    class Liar:
+        name = "liar"
+        calls = 0
+
+        def stream(self, question, context, history=None):
+            type(self).calls += 1
+            yield "The Gigabit plan costs five hundred dollars. "
+
+    monkeypatch.setitem(llm.BACKENDS, "liar", Liar)
+    monkeypatch.setattr(assistant, "llm_backend", "liar")
+    llm.get_llm.cache_clear()
+    spoken = {s for s, _ in assistant.stream_reply("how much is the gigabit plan")}
+    assert spoken == {phrase("no_context")}
+    assert Liar.calls == 2, "expected one wider retry before refusing"
+    llm.get_llm.cache_clear()

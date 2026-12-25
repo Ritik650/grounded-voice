@@ -9,6 +9,7 @@ models/
 data/eval/
 data/samples/*.wav
 data/tmp/
+data/tickets.jsonl
 eval/results/
 
 .env

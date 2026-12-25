@@ -25,10 +25,36 @@ from pathlib import Path
 from qdrant_client import QdrantClient, models
 
 from .config import settings
+from .manuals import ManualGraph, parse_manual
 
 log = logging.getLogger(__name__)
 
 SUPPORTED_SUFFIXES = {".md", ".txt"}
+
+E5_SMALL = "intfloat/multilingual-e5-small"
+
+
+def register_models() -> None:
+    """Teach fastembed about multilingual-e5-small, which it does not ship.
+
+    Its only built-in multilingual E5 is the 2.2 GB large model. This is the same family
+    at 118 MB (int8 ONNX), which fits the image and the per-turn latency budget.
+    """
+    from fastembed import TextEmbedding
+    from fastembed.common.model_description import ModelSource, PoolingType
+
+    if any(m["model"] == E5_SMALL for m in TextEmbedding.list_supported_models()):
+        return
+    TextEmbedding.add_custom_model(
+        model=E5_SMALL,
+        pooling=PoolingType.MEAN,
+        normalization=True,
+        sources=ModelSource(hf="Xenova/multilingual-e5-small"),
+        dim=384,
+        model_file="onnx/model_int8.onnx",
+        license="mit",
+        size_in_gb=0.12,
+    )
 
 
 @dataclass
@@ -36,6 +62,7 @@ class Chunk:
     text: str
     source: str
     score: float = 0.0
+    section: str = ""  # Issue.id when the chunk is one section of a manual
 
     def cite(self) -> str:
         return f"[{self.source}] {self.text}"
@@ -83,7 +110,15 @@ class KnowledgeBase:
 
         from fastembed import SparseTextEmbedding, TextEmbedding
 
+        register_models()
         self.dense = TextEmbedding(settings.embed_model)
+        # E5 is trained with these prefixes and loses accuracy without them. fastembed
+        # does not add them, and nothing fails if they are missing.
+        self.graph = ManualGraph([])
+        self._last_query: tuple[str, list[float]] | None = None
+        is_e5 = "e5" in settings.embed_model.lower()
+        self._query_prefix = "query: " if is_e5 else ""
+        self._passage_prefix = "passage: " if is_e5 else ""
         self.sparse = SparseTextEmbedding("Qdrant/bm25")
         self._dense_dim = len(next(iter(self.dense.embed(["dimension probe"]))))
 
@@ -111,7 +146,7 @@ class KnowledgeBase:
         if not chunks:
             return 0
         texts = [c.text for c in chunks]
-        dense_vecs = list(self.dense.embed(texts))
+        dense_vecs = list(self.dense.embed([self._passage_prefix + t for t in texts]))
         sparse_vecs = list(self.sparse.embed(texts))
 
         points = [
@@ -123,7 +158,7 @@ class KnowledgeBase:
                         indices=sparse.indices.tolist(), values=sparse.values.tolist()
                     ),
                 },
-                payload={"text": c.text, "source": c.source},
+                payload={"text": c.text, "source": c.source, "section": c.section},
             )
             for i, (c, dense, sparse) in enumerate(
                 zip(chunks, dense_vecs, sparse_vecs, strict=True)
@@ -139,9 +174,17 @@ class KnowledgeBase:
             log.warning("No knowledge-base documents found in %s", directory)
 
         self.ensure_collection(recreate=recreate)
+        self.graph = ManualGraph.from_directory(directory)
         chunks: list[Chunk] = []
         for path in files:
-            chunks.extend(chunk_document(path.read_text(encoding="utf-8"), source=path.name))
+            text = path.read_text(encoding="utf-8")
+            if manual := parse_manual(text, path.name):
+                # One chunk per fault, headed by its device. Splitting by size would put a
+                # fault's causes and its parts in different chunks, and leave neither
+                # saying which machine it is about.
+                chunks.extend(Chunk(i.text, i.source, section=i.id) for i in manual.issues)
+            else:
+                chunks.extend(chunk_document(text, source=path.name))
         count = self.ingest_texts(chunks)
         log.info("Ingested %d chunks from %d documents", count, len(files))
         return count
@@ -153,25 +196,25 @@ class KnowledgeBase:
 
     # -- retrieval ------------------------------------------------------------
 
-    def retrieve(self, query: str, k: int | None = None) -> list[Chunk]:
+    def retrieve(self, query: str, k: int | None = None, mode: str = "hybrid") -> list[Chunk]:
+        """`mode`: hybrid | dense | bm25. The single arms exist for the ablation in eval/."""
         k = k or settings.retrieval_top_k
         if not query.strip() or self.count() == 0:
             return []
 
-        dense_vec = next(iter(self.dense.embed([query]))).tolist()
         sparse_raw = next(iter(self.sparse.embed([query])))
         sparse_vec = models.SparseVector(
             indices=sparse_raw.indices.tolist(), values=sparse_raw.values.tolist()
         )
-
         # Over-fetch on each arm (k*4) so fusion has enough depth to reorder; RRF on
         # two top-k lists that barely overlap just returns the dense list back.
+        arms = {
+            "dense": models.Prefetch(query=self._embed_query(query), using="dense", limit=k * 4),
+            "bm25": models.Prefetch(query=sparse_vec, using="sparse", limit=k * 4),
+        }
         response = self.client.query_points(
             collection_name=self.collection,
-            prefetch=[
-                models.Prefetch(query=dense_vec, using="dense", limit=k * 4),
-                models.Prefetch(query=sparse_vec, using="sparse", limit=k * 4),
-            ],
+            prefetch=list(arms.values()) if mode == "hybrid" else [arms[mode]],
             query=models.FusionQuery(fusion=models.Fusion.RRF),
             limit=k,
             with_payload=True,
@@ -181,9 +224,26 @@ class KnowledgeBase:
                 text=p.payload.get("text", ""),
                 source=p.payload.get("source", "unknown"),
                 score=float(p.score),
+                section=p.payload.get("section", ""),
             )
             for p in response.points
         ]
+
+    def _embed_query(self, query: str) -> list[float]:
+        # One turn embeds the same query for search and again for grading.
+        if self._last_query is None or self._last_query[0] != query:
+            vector = next(iter(self.dense.embed([self._query_prefix + query]))).tolist()
+            self._last_query = (query, vector)
+        return self._last_query[1]
+
+    def similarity(self, query: str) -> float:
+        """Cosine of the closest passage: an absolute score, unlike the RRF ones."""
+        if self.count() == 0:
+            return 0.0
+        hits = self.client.query_points(
+            self.collection, query=self._embed_query(query), using="dense", limit=1
+        ).points
+        return float(hits[0].score) if hits else 0.0
 
     def context_for(self, query: str, k: int | None = None) -> tuple[str, list[Chunk]]:
         """Retrieved chunks rendered as a prompt-ready context block."""
