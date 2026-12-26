@@ -8,7 +8,7 @@ import pytest
 from app import llm
 from app.agent import Agent, SessionState, supported
 from app.config import settings
-from app.language import phrase
+from app.language import phrase, yes_or_no
 from app.manuals import ManualGraph
 from app.quantities import latin_codes, numbers_in
 from app.rag import KnowledgeBase
@@ -423,6 +423,8 @@ def test_a_code_spelled_out_in_an_answer_is_still_checked():
         ("यररकोड़ई तीन का क्या", "यररकोड़ E3 का क्या"),
         ("एरर कोड अफ़ 13 का", "एरर कोड F13 का"),
         ("वॉशर पर एफ़छब्बीस।", "वॉशर पर F26।"),
+        ("एफ़ट्वेंटी सिक्स आया", "F26 आया"),
+        ("एफट्वेंटीनाइन का", "F29 का"),
     ],
 )
 def test_codes_the_hindi_model_joins_up_are_read(heard, written):
@@ -430,8 +432,60 @@ def test_codes_the_hindi_model_joins_up_are_read(heard, written):
 
 
 @pytest.mark.parametrize(
+    ("heard", "code"),
+    [
+        ("एफ ट्वेंटी", "F20"),
+        ("एफ ट्वेंटी सिक्स", "F26"),
+        ("एफ़ ट्वेन्टी-नाइन", "F29"),
+        ("एफ एटीन", "F18"),
+        ("एफ थर्टीन", "F13"),
+        ("एफ थर्टी सिक्स", "F36"),
+        ("एफ सिक्सटी", "F60"),
+        ("एफ सिक्स", "F6"),
+        ("एफ ज़ीरो फाइव", "F05"),
+        ("एफज़ीरो पांच", "F05"),
+        ("एफ ओ फाइव", "F05"),
+        ("एफओ थ्री", "F03"),
+        ("यूए", "UA"),
+        ("यू ए", "UA"),
+        ("यू-ए", "UA"),
+    ],
+)
+def test_codes_said_with_english_numbers_are_read(heard, code):
+    assert latin_codes(f"मशीन पर {heard} का मतलब") == f"मशीन पर {code} का मतलब"
+    assert latin_codes(f"{heard} एरर") == f"{code} एरर"
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        *((no, False) for no in ("बिल्कुल नहीं", "सही नहीं है", "ok no", "சரி இல்லை", "சரியில்லை")),
+        *((no, False) for no in ("यह नहीं है", "ये नहीं", "वो नहीं", "ठीक नहीं है", "ऐसा नहीं है")),
+        *((no, False) for no in ("this is not it", "not this", "जी, बिल्कुल नहीं", "Yes, no.")),
+        *((yes, True) for yes in ("बिल्कुल", "बिल्कुल सही", "सही है", "ठीक है", "சரி", "ok yes")),
+        *((new, None) for new in ("पानी नहीं आ रहा", "ड्रम नहीं घूम रहा", "यह क्या है", "ठीक कैसे करें")),
+    ],
+)
+def test_a_firm_no_is_not_a_yes(text, answer):
+    assert yes_or_no(text) is answer
+
+
+@pytest.mark.parametrize("new", ["पानी नहीं आ रहा", "ड्रम नहीं घूम रहा"])
+def test_a_fault_with_no_in_it_is_a_new_question(agent, new):
+    session = SessionState()
+    _say(agent, session, "F6 का क्या मतलब है?")
+    assert _say(agent, session, new).route != "confirm" and session.check is None
+
+
+@pytest.mark.parametrize(
     "text",
     [
+        "यू ए ई में रहता हूँ",
+        "यूएई की मशीन",
+        "यूएस में",
+        "टेन मिनट",
+        "ओ पांच लोग",
+        "एफ ओ के",
         "जीवन में सीवन और सेवन",
         "अचार बीस लोगों के लिए",
         "सीएट का टायर",
@@ -474,7 +528,19 @@ def test_yes_answers_the_first_question(agent, yes):
 
 
 @pytest.mark.parametrize(
-    "no", ["नहीं", "जी नहीं।", "no", "नहिं", "जे नहीं!", "नहीं, F6", "No, not F06", "இல்லை"]
+    "no",
+    [
+        "नहीं",
+        "जी नहीं।",
+        "no",
+        "बिल्कुल नहीं",
+        "சரி இல்லை",
+        "नहिं",
+        "जे नहीं!",
+        "नहीं, F6",
+        "No, not F06",
+        "இல்லை",
+    ],
 )
 def test_no_offers_the_other_code_next(agent, no):
     session = SessionState()

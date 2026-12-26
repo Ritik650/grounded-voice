@@ -112,7 +112,7 @@ Whisper `small`, fine-tuned with LoRA on the FLEURS Hindi training split (2,115 
 | Memory of all the speech models | **0.6 GB** | 0.9 GB |
 | Live app: you stop talking, then the answer, median | **5.5 s** (4.4-6.8) | 6.3 s (5.7-7.7) |
 
-- **There is no fair score for fault codes yet.** The fine-tuned model usually hears a code but joins it up ("ईसात" for E7), so [app/quantities.py](app/quantities.py) now reads joined codes too. With that it gets 8 of these 10 right and 1 wrong, and `small` gets 1 right. But the rule was written from these same ten codes, so 8 of 10 only says that it does what it was written for. The score will come from 20 new questions about the other codes, in a real voice: `python -m eval.record_codes`, then `python -m eval.spoken_codes --recorded`.
+- **There is no fair score for fault codes yet.** The fine-tuned model usually hears a code but joins it up ("ईसात" for E7), so [app/quantities.py](app/quantities.py) now reads joined codes too. It also reads codes said with English numbers ("एफ ट्वेंटी सिक्स" for F26), a spoken zero ("एफ ओ फाइव" for F05) and UA. With that it gets 8 of these 10 right and 1 wrong, and `small` gets 1 right. But the rule was written from these same ten codes, so 8 of 10 only says that it does what it was written for. The score will come from 20 new questions about the other codes, in a real voice: `python -m eval.record_codes`, then `python -m eval.spoken_codes --recorded`.
 - **The rule does not touch ordinary text.** It changed nothing in the 418 FLEURS test sentences, in what either model wrote for them, in the 2,780 lines of the three FLEURS transcript files, or in a list of 7,047 Hindi words and word pieces.
 - **F60 is sometimes heard as F6.** The washer has both F06 and F60, so a spoken F6 is now answered with "Do you mean F06, blocked drum?". After a no it offers F60. It does not ask you to say the code again, because it would be misheard again. Both codes are also buttons. A typed F6 still means F06.
 - **It is slower because two models listen.** Fine-tuning damaged the model's sense of language: it takes 54 of 100 Tamil clips for another language. So `small` still decides the language, and then the fine-tuned model starts again from the audio.
@@ -453,7 +453,7 @@ Every fault and every repair step carries the page of the official manual it cam
 ## Testing
 
 ```bash
-pytest tests/ -v          # 308 tests, a few minutes
+pytest tests/ -v          # 359 tests, a few minutes
 ruff check app eval tests scripts
 ```
 

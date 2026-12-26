@@ -149,6 +149,9 @@ _YES = (
     r"yes|yeah|yep|yup|right|correct|ok|okay|sure|haan|han|ha|हाँ|हां|हा|हाँजी|हांजी|जी|यस|येस|सही"
     r"|ठीक है|बिल्कुल|बिलकुल|ஆமாம்|ஆமா|ஆம்|சரி|யெஸ்"
 )
+# A firm no can start like a yes ("बिल्कुल नहीं", "ok no") or by pointing ("यह नहीं है").
+_BEFORE_NO = rf"(?:(?:{_YES}|यह|ये|वो|वह|ठीक|ऐसा|this|that)(?: is|'s)?[\s,]+)+"
+_FIRM_NO = rf"{_BEFORE_NO}(?:नहीं|नही|नहिं|नहि|no|not|இல்லை|இல்ல)|சரியில்லை|சரியில்ல"
 OR = {"en": " or the ", "hi": " या ", "ta": " அல்லது "}
 
 # The words routing depends on, by hand. This is vocabulary, not translation: it lets the
@@ -183,7 +186,7 @@ def gloss(text: str) -> str:
 def yes_or_no(text: str) -> bool | None:
     """How an answer to a yes-or-no question begins, in any language; None if neither way."""
     text = unicodedata.normalize("NFC", text.lower().strip(" .,!?।\"'“”"))
-    for words, answer in ((_NO, False), (_YES, True)):  # "जी नहीं" is a no
+    for words, answer in ((_FIRM_NO, False), (_NO, False), (_YES, True)):
         words = unicodedata.normalize("NFC", words)
         if re.match(rf"{_POLITE}(?:{words})(?=$|[\s.,!?।])", text):
             return answer
