@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +45,15 @@ requires_piper = pytest.mark.skipif(
 requires_vad = pytest.mark.skipif(
     not _have(settings.vad_model_path), reason="Silero VAD model not downloaded"
 )
+
+
+def wait_until_ready(client) -> None:
+    """The server answers before its models are loaded."""
+    for _ in range(1200):
+        if client.get("/health").status_code == 200:
+            return
+        time.sleep(0.05)
+    raise TimeoutError("the server never became ready")
 
 
 @pytest.fixture(autouse=True)

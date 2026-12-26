@@ -27,8 +27,11 @@ STAGE_ORDER = [
     "tts_total",
 ]
 
-# The number that matters: user stops speaking -> first byte of audio plays.
+# The number that matters: user stops speaking -> the answer starts to play.
 END_TO_END = "end_to_end_first_audio"
+# The first sound of any kind, which may be the "checking the manual" line. Kept apart so that
+# the line cannot make the answer look faster than it is.
+FIRST_SOUND = "first_sound"
 
 
 @dataclass
@@ -48,11 +51,12 @@ class Trace:
             # accumulates its true cost instead of reporting only the last call.
             self.stages[name] = self.stages.get(name, 0.0) + (time.perf_counter() - start) * 1000
 
-    def mark(self, name: str) -> float:
+    def mark(self, name: str, at_least: float = 0.0) -> float:
         """Record ms elapsed since the trace started. Idempotent -- first write wins,
         so `mark("end_to_end_first_audio")` inside a chunk loop times the *first* chunk.
+        `at_least`: for audio that is ready but queued behind something still playing.
         """
-        elapsed = (time.perf_counter() - self.t0) * 1000
+        elapsed = max(at_least, self.elapsed_ms())
         self.marks.setdefault(name, elapsed)
         return self.marks[name]
 

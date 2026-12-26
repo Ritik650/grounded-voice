@@ -67,17 +67,20 @@ def test_photo_turn_over_the_websocket(assistant, graph, monkeypatch):
 
     from app import server
 
+    from .conftest import wait_until_ready
     from .test_server import _drain
 
     monkeypatch.setattr(server, "get_assistant", lambda: assistant)
     monkeypatch.setattr(assistant.kb, "graph", graph)
-    with TestClient(server.app) as client, client.websocket_connect("/ws") as ws:
-        assert ws.receive_json()["type"] == "ready"
-        encoded = base64.b64encode(photo("WFW5090GW", "F03")).decode()
-        ws.send_json({"type": "image", "data": encoded})
-        events = _drain(ws)
-        ws.send_json({"type": "image", "data": "@@@"})
-        assert _drain(ws)[-1][0] == "error", "a bad upload must not close the session"
+    with TestClient(server.app) as client:
+        wait_until_ready(client)
+        with client.websocket_connect("/ws") as ws:
+            assert ws.receive_json()["type"] == "ready"
+            encoded = base64.b64encode(photo("WFW5090GW", "F03")).decode()
+            ws.send_json({"type": "image", "data": encoded})
+            events = _drain(ws)
+            ws.send_json({"type": "image", "data": "@@@"})
+            assert _drain(ws)[-1][0] == "error", "a bad upload must not close the session"
     reply = next(e for kind, e in events if kind == "reply")
     assert "F03" in reply["text"] and reply["route"] == "lookup"
 

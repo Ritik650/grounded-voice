@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -23,12 +24,15 @@ from .audio import load_audio
 from .config import settings
 from .language import is_phrase, phrase
 from .manuals import ManualGraph
-from .metrics import END_TO_END, Trace, registry
+from .metrics import END_TO_END, FIRST_SOUND, Trace, registry
 from .preprocess import preprocess
 from .rag import Chunk, KnowledgeBase
 from .tts import TTS, AudioFrame
 
 log = logging.getLogger(__name__)
+
+CHECKING_AFTER_S = 0.1
+_WORKERS = ThreadPoolExecutor(8, thread_name_prefix="answer")
 
 
 def log_retrieval(question: str, chunks: list[Chunk], preview_chars: int = 140) -> None:
@@ -279,7 +283,8 @@ class VoiceAssistant:
         """M2: sentence-by-sentence generation, each sentence synthesized as it lands.
 
         Yields (sentence, frame) pairs -- sentence first with frame=None so the caller
-        can display the text immediately, then its audio frames. The generator is the
+        can display the text immediately, then its audio frames. Frames that come with no
+        sentence are the "checking the manual" line. The generator is the
         cancellation point for barge-in: the caller simply stops iterating.
 
         `history` and `state` belong to the WebSocket session, so memory is per
@@ -287,25 +292,57 @@ class VoiceAssistant:
         did not say (a photo in a Hindi conversation). `on_plan` is told the agent's decision before the first sentence.
         """
         trace = trace or Trace(label="stream_turn")
-        plan = self.plan(question, trace, history, state, language=language)
-        if on_plan:
-            on_plan(plan)
+        spoken_in = language or llm.detect_text_language(question)
+        timed: dict[str, float] = {}
+
+        def answer() -> Iterator[str]:
+            plan = self.plan(question, trace, history, state, language=language)
+            if on_plan:
+                on_plan(plan)
+            timed["planned"] = time.perf_counter()
+            yield from self.sentences(plan, trace, history, state)
 
         # For a streaming turn the useful LLM number is time-to-first-sentence, not
         # total generation time: everything after the first sentence overlaps with TTS
         # and playback, so it never reaches the user as latency.
-        llm_start = time.perf_counter()
+        def llm_time() -> None:
+            if "planned" in timed:
+                ms = (time.perf_counter() - timed["planned"]) * 1000
+                trace.stages.setdefault("llm", ms)
+
+        def first_sentence() -> str | None:
+            sentence = next(sentences, None)
+            llm_time()
+            return sentence
+
+        checked_until = 0.0  # ms into the turn at which the checking line stops playing
         try:
-            for sentence in self.sentences(plan, trace, history, state):
-                trace.stages.setdefault("llm", (time.perf_counter() - llm_start) * 1000)
+            sentences = answer()
+            checking = self.tts.checking.get(spoken_in) if hasattr(self.tts, "checking") else None
+            if checking:
+                # The answer is worked out on another thread. If it needs a hosted model it is
+                # not here within a moment, and a cached line fills the wait. Replies made by
+                # rule arrive at once and are not held up by it.
+                first = _WORKERS.submit(first_sentence)
+                if not wait([first], CHECKING_AFTER_S).done:
+                    checked_until = trace.mark(FIRST_SOUND)
+                    for frame in checking:
+                        checked_until += frame.duration_s * 1000
+                        yield None, frame
+                sentence = first.result()
+            else:
+                sentence = first_sentence()
+            while sentence is not None:
                 yield sentence, None
                 with trace.stage("tts_total"):
                     for frame in self.tts.stream(sentence):
                         trace.mark("tts_first_chunk")
-                        trace.mark(END_TO_END)
+                        trace.mark(FIRST_SOUND)
+                        trace.mark(END_TO_END, at_least=checked_until)
                         yield sentence, frame
+                sentence = next(sentences, None)
         finally:
-            trace.stages.setdefault("llm", (time.perf_counter() - llm_start) * 1000)
+            llm_time()
             registry.record(trace)
 
     def stream_phrase(
@@ -317,6 +354,7 @@ class VoiceAssistant:
         with trace.stage("tts_total"):
             for frame in self.tts.stream(text):
                 trace.mark("tts_first_chunk")
+                trace.mark(FIRST_SOUND)
                 trace.mark(END_TO_END)
                 yield text, frame
         registry.record(trace)

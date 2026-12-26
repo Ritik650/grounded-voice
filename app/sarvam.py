@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import io
+from collections.abc import Iterator
 
 import numpy as np
 
@@ -30,6 +31,8 @@ class SarvamClient:
             base_url=BASE_URL,
             headers={"api-subscription-key": settings.sarvam_api_key},
             timeout=15.0,
+            # httpx drops an idle connection after 5 s, and turns are further apart than that.
+            limits=httpx.Limits(keepalive_expiry=60),
             transport=transport,
         )
 
@@ -50,6 +53,21 @@ class SarvamClient:
         body = response.json()
         detected = (body.get("language_code") or "").split("-")[0]
         return body["transcript"].strip(), detected if detected in LANGUAGES else None
+
+    def stream(self, text: str, language: str) -> Iterator[bytes]:
+        """Raw PCM16LE mono at TTS_SAMPLE_RATE, as it is produced. The first bytes come about a
+        second sooner than the whole clip does from `synthesize`."""
+        body = {
+            "text": text[:2500],
+            "language_code": LANGUAGES[language].bcp47,
+            "model": settings.sarvam_tts_model,
+            "speaker": settings.sarvam_speaker,
+            "speech_sample_rate": TTS_SAMPLE_RATE,
+            "output_audio_codec": "linear16",
+        }
+        with self._http.stream("POST", "/text-to-speech/stream", json=body) as response:
+            response.raise_for_status()
+            yield from response.iter_bytes()
 
     def synthesize(self, text: str, language: str) -> np.ndarray:
         """int16 mono at TTS_SAMPLE_RATE."""

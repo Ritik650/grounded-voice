@@ -199,7 +199,7 @@ class ManualGraph:
             if any(m.replace(" ", "").upper() in compact for m in manual.models):
                 found.category = manual.category
 
-        for code in _codes(text):
+        for code in _codes(self._without_models(text)):
             matches = self._issues_for_code(code)
             if found.category:
                 matches = [i for i in matches if self.category_of(i) == found.category]
@@ -214,6 +214,14 @@ class ManualGraph:
                 found.parts.append(part)
                 rest = rest.replace(part, " ")  # so "indoor fan motor" is not also "fan motor"
         return found
+
+    def _without_models(self, text: str) -> str:
+        """The "C6" in "Archer C6" names a router. Read as a fault code, which no router has,
+        it would get every question about that router refused."""
+        for model in (m for manual in self.manuals for m in manual.models):
+            pieces = re.findall(r"[A-Za-z]+|\d+", model)
+            text = re.sub(rf"\b{r'[\s-]*'.join(pieces)}\b", " ", text, flags=re.IGNORECASE)
+        return text
 
     def _issues_for_code(self, code: str) -> list[Issue]:
         coded = [i for i in self.issues.values() if i.code]

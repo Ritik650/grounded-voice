@@ -6,20 +6,28 @@ Client -> server
   binary                      raw PCM16LE mono @ `sample_rate` (see the `ready` message)
   {"type": "flush"}           end of input; force-close any in-flight utterance
   {"type": "image", "data"}   base64 photo of a display or label, answered like a question
-  {"type": "reset"}           drop buffered audio and cancel any reply in flight
+  {"type": "text", "text"}    a typed or tapped question, answered like a spoken one. Optional
+                              "language", for taps such as "next" that have no script of
+                              their own to tell it by
+  {"type": "hush"}            stop speaking, but remember the conversation
+  {"type": "reset"}           stop speaking and forget the conversation
 
 Server -> client
-  {"type": "ready", ...}      handshake: sample rates and model names
+  {"type": "warming"}         the models are still loading; "ready" follows
+  {"type": "ready", ...}      handshake: sample rates, model names, devices with a manual
   {"type": "vad", "state": "speech_start" | "speech_end"}
   {"type": "partial", "text"} provisional transcript; may be rewritten
   {"type": "final", "text", "language", "confident"}
                               endpointed transcript; this is what drives the answer.
                               When not confident, the reply asks the user to repeat
   {"type": "photo", "seen"}   what was read from the photo
-  {"type": "reply", "text"}   one per sentence; the first also has "sources", "route" and
-                              "links" to pages of the official manual
+  {"type": "reply", "text"}   one per sentence; the first also has "sources", "route",
+                              "links" to pages of the official manual, and for the screen:
+                              "faults" cited, "step" as [position, total] while guiding,
+                              "options" when it asks which device is meant
   {"type": "audio_start", "sample_rate"}   binary frames follow, at *this* rate
-  binary                      PCM16LE mono TTS audio
+  binary                      PCM16LE mono TTS audio. In Hindi and Tamil a short "checking the
+                              manual" may come before the first "reply"
   {"type": "audio_end"}
   {"type": "interrupt"}       barge-in: stop playback and discard buffered audio
   {"type": "timings", ...}    per-stage latency for the turn just completed
@@ -38,7 +46,10 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
+import json
 import logging
+import os
+import signal
 import threading
 import time
 from collections import deque
@@ -53,7 +64,9 @@ from .agent import SessionState
 from .asr import StreamingTranscriber, Transcript
 from .audio import load_audio, pcm16_to_float32, wav_bytes
 from .config import ROOT, settings
-from .llm import Turn
+from .language import detect_text_language
+from .limits import QuestionLimit, visitor_address
+from .llm import Turn, is_refusal
 from .metrics import Trace, format_table, registry
 from .pipeline import VoiceAssistant, get_assistant
 from .vad import EventType, UtteranceSegmenter
@@ -61,6 +74,7 @@ from .vision import read_photo
 
 log = logging.getLogger(__name__)
 FRONTEND_DIR = ROOT / "frontend"
+MAX_TEXT_CHARS = 400  # a typed question; anything longer is not one
 
 
 def configure_app_logging() -> None:
@@ -85,12 +99,32 @@ def configure_app_logging() -> None:
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_app_logging()
-    assistant = get_assistant()
-    # Ingestion and warmup are seconds of blocking CPU; keep the event loop free so
-    # health checks answer while the container is still coming up.
-    await asyncio.to_thread(assistant.bootstrap)
-    log.info("Assistant ready (kb chunks=%d)", assistant.kb.count())
+    app.state.ready = asyncio.Event()
+    app.state.limit = QuestionLimit(
+        settings.questions_per_visitor, settings.questions_per_day, settings.question_counts_path
+    )
+
+    def load() -> VoiceAssistant:
+        assistant = get_assistant()
+        assistant.bootstrap()
+        return assistant
+
+    async def load_in_background() -> None:
+        # The page is served meanwhile, so a visitor who wakes a sleeping server sees it
+        # warming up and not a blank tab.
+        try:
+            assistant = await asyncio.to_thread(load)
+        except Exception:
+            # A server that can never answer should be restarted, not left looking alive.
+            log.exception("The assistant failed to load; shutting down")
+            os.kill(os.getpid(), signal.SIGTERM)
+            return
+        log.info("Assistant ready (kb chunks=%d)", assistant.kb.count())
+        app.state.ready.set()
+
+    loading = asyncio.create_task(load_in_background())
     yield
+    loading.cancel()
 
 
 app = FastAPI(title="Real-Time Voice Assistant", version="1.0.0", lifespan=lifespan)
@@ -98,6 +132,8 @@ app = FastAPI(title="Real-Time Voice Assistant", version="1.0.0", lifespan=lifes
 
 @app.get("/health")
 async def health():
+    if not app.state.ready.is_set():
+        return JSONResponse({"status": "warming"}, status_code=503)
     assistant = get_assistant()
     return {
         "status": "ok",
@@ -119,6 +155,10 @@ async def metrics(format: str = "json"):
 @app.post("/chat")
 async def chat(file: UploadFile = File(...)):
     """M1: upload spoken audio, get transcript + grounded reply + spoken answer."""
+    if settings.hosted_only:  # it would bypass the question limits
+        raise HTTPException(404, "Not part of the public demo. Use the page.")
+    if not app.state.ready.is_set():
+        raise HTTPException(503, "Still loading the models.")
     suffix = Path(file.filename or "upload.wav").suffix or ".wav"
     tmp = ROOT / "data" / "tmp" / f"upload{suffix}"
     tmp.parent.mkdir(parents=True, exist_ok=True)
@@ -183,8 +223,17 @@ async def chat_wav(file: UploadFile = File(...)):
 class Session:
     """One WebSocket conversation."""
 
-    def __init__(self, ws: WebSocket, assistant: VoiceAssistant):
+    def __init__(
+        self,
+        ws: WebSocket,
+        assistant: VoiceAssistant,
+        limit: QuestionLimit | None = None,
+        visitor: str = "",
+    ):
         self.ws = ws
+        self.limit = limit or QuestionLimit(0, 0, settings.question_counts_path)
+        self.visitor = visitor
+        self.last_active = time.monotonic()  # last question, or start of one
         self.assistant = assistant
         self.segmenter = UtteranceSegmenter()
         self.partials = StreamingTranscriber(assistant.asr, initial_prompt=assistant.asr_prompt)
@@ -223,6 +272,7 @@ class Session:
         self._sources: list[str] = []
         self._route = ""
         self._links: list[dict[str, str]] = []  # pages of the official manual
+        self._screen: dict = {}  # what the page shows beside the words
         self.language = "en"  # last language spoken; a photo has none of its own
 
     # -- messaging ------------------------------------------------------------
@@ -237,6 +287,14 @@ class Session:
 
     # -- input ----------------------------------------------------------------
 
+    async def _may_ask(self) -> bool:
+        """Count a question against the limits, or tell the visitor there are none left."""
+        self.last_active = time.monotonic()
+        refusal = await asyncio.to_thread(self.limit.spend, self.visitor)
+        if refusal:
+            await self.send_json({"type": "error", "message": refusal})
+        return refusal is None
+
     async def on_audio(self, raw: bytes) -> None:
         samples = pcm16_to_float32(raw)
         events = self.segmenter.push(samples)
@@ -246,6 +304,7 @@ class Session:
 
         for event in events:
             if event.type is EventType.SPEECH_START:
+                self.last_active = time.monotonic()
                 await self.send_json({"type": "vad", "state": "speech_start"})
                 await self.barge_in()
             elif event.type is EventType.UTTERANCE:
@@ -281,6 +340,8 @@ class Session:
         """
         seg = self.segmenter
         if not seg.in_speech or not settings.asr_early_ms:
+            return
+        if self.limit.refusal(self.visitor):  # recognition is a paid call too
             return
         if self._routed is None and (
             seg.speech_frames * settings.frame_ms >= settings.asr_router_seconds * 1000
@@ -346,6 +407,9 @@ class Session:
         trace = Trace(label="stream_turn")
         routed, early = self._routed, self._early
         self._routed = self._early = None
+        if not await self._may_ask():
+            self.partials.reset()
+            return
         # Timed as the turn experiences it: "asr" is what the decode cost, "asr_wait" is how
         # much of that, plus any queueing behind another decode, came after the endpoint.
         with trace.stage("asr_wait"):
@@ -377,6 +441,8 @@ class Session:
 
     async def on_image(self, encoded: str) -> None:
         await self.barge_in()
+        if not await self._may_ask():
+            return
         trace = Trace(label="photo_turn")
         try:
             data = base64.b64decode(encoded, validate=True)
@@ -391,6 +457,22 @@ class Session:
         asked = Transcript(sighting.question, language=self.language)
         unclear = None if sighting.question else "photo_unclear"
         self._response = asyncio.create_task(self.respond(asked, trace, unclear))
+
+    async def on_text(self, text: str, language: str | None = None) -> None:
+        text = " ".join(text.split())[:MAX_TEXT_CHARS]
+        if not text:
+            return
+        await self.barge_in()
+        if not await self._may_ask():
+            return
+        if language not in settings.languages:
+            language = detect_text_language(text)
+        self.language = language
+        await self.send_json(
+            {"type": "final", "text": text, "language": language, "confident": True}
+        )
+        asked = Transcript(text, language=language)
+        self._response = asyncio.create_task(self.respond(asked, Trace(label="text_turn")))
 
     # -- output ---------------------------------------------------------------
 
@@ -411,10 +493,18 @@ class Session:
 
     def _remember_plan(self, plan) -> None:
         self._sources, self._route, self._links = plan.sources, plan.route, plan.links
+        cited = [self.assistant.kb.graph.issues[i] for i in plan.cited]
+        self._screen = {
+            "faults": [{"code": i.code, "title": i.title, "device": i.device} for i in cited],
+            "step": plan.step,
+            "options": plan.options,
+        }
 
     async def respond(self, heard: Transcript, trace: Trace, phrase_key: str | None = None) -> None:
-        self._cancel.clear()
-        self._sources, self._route, self._links = [], "", []
+        # Each reply has its own flag. Clearing a shared one would un-cancel the previous reply,
+        # whose thread may still be busy synthesizing and not have looked at it yet.
+        cancelled = self._cancel = threading.Event()
+        self._sources, self._route, self._links, self._screen = [], "", [], {}
         loop = asyncio.get_running_loop()
         spoken: list[str] = []
 
@@ -424,27 +514,30 @@ class Session:
             Blocking on each send gives backpressure -- generation cannot outrun the
             socket, which keeps memory bounded on a slow connection.
             """
-            started = False
+            audible = False
             # The pipeline yields (sentence, None) once when a sentence is ready, then
-            # (sentence, frame) for each of its audio frames.
+            # (sentence, frame) for each of its audio frames. Frames without a sentence are
+            # the "checking the manual" line.
             for sentence, frame in self._reply_stream(heard, trace, phrase_key):
-                if self._cancel.is_set():
+                if cancelled.is_set():
                     break
                 if frame is None:
+                    _block_on(loop, self._announce(sentence, bool(spoken)))
                     spoken.append(sentence)
-                    _block_on(loop, self._announce(sentence, started))
-                    started = True
-                else:
+                if not audible:
+                    _block_on(loop, self._start_audio())
+                    audible = True
+                if frame is not None:
                     self._audio_sent_s += frame.duration_s
                     _block_on(loop, self.send_bytes(frame.pcm))
-            if started and not self._cancel.is_set():
+            if audible and not cancelled.is_set():
                 _block_on(loop, self.send_json({"type": "audio_end"}))
 
         try:
             await loop.run_in_executor(None, produce)
             await self.send_json({"type": "timings", **trace.as_dict()})
         except asyncio.CancelledError:
-            self._cancel.set()
+            cancelled.set()
             raise
         except Exception:
             log.exception("response failed")
@@ -460,15 +553,16 @@ class Session:
 
     async def _announce(self, sentence: str, already_started: bool) -> None:
         payload = {"type": "reply", "text": sentence}
-        if not already_started:  # sources and route describe the turn, so send them once
-            payload |= {"sources": self._sources, "route": self._route, "links": self._links}
+        if not already_started:  # these describe the turn, so send them once
+            payload |= {"sources": [], "route": self._route, "links": []}
+            if not is_refusal(sentence):  # "I don't have that" must not cite a page
+                payload |= {"sources": self._sources, "links": self._links, **self._screen}
         await self.send_json(payload)
-        if not already_started:
-            self._playback_started = time.monotonic()
-            self._audio_sent_s = 0.0
-            await self.send_json(
-                {"type": "audio_start", "sample_rate": self.assistant.tts.sample_rate}
-            )
+
+    async def _start_audio(self) -> None:
+        self._playback_started = time.monotonic()
+        self._audio_sent_s = 0.0
+        await self.send_json({"type": "audio_start", "sample_rate": self.assistant.tts.sample_rate})
 
     @property
     def likely_playing(self) -> bool:
@@ -532,11 +626,51 @@ def _block_on(loop: asyncio.AbstractEventLoop, coro) -> None:
     asyncio.run_coroutine_threadsafe(coro, loop).result()
 
 
+async def _wait_until_ready(websocket: WebSocket) -> bool:
+    """False when the visitor left while the models were loading."""
+    if app.state.ready.is_set():
+        return True
+    await websocket.send_json({"type": "warming"})
+    ready = asyncio.create_task(app.state.ready.wait())
+    try:
+        while not ready.done():
+            # The page sends nothing until it hears "ready", so anything but a
+            # disconnection here can be dropped.
+            message = asyncio.create_task(websocket.receive())
+            await asyncio.wait({ready, message}, return_when=asyncio.FIRST_COMPLETED)
+            if not message.done():
+                message.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await message
+            elif message.result()["type"] == "websocket.disconnect":
+                return False
+    finally:
+        ready.cancel()
+    return True
+
+
+async def _receive(websocket: WebSocket, session: Session) -> dict:
+    """The next message, or a disconnection once the visitor has been idle too long. A muted
+    page can stream silence for ever, so audio by itself is not activity."""
+    if not settings.idle_close_s:
+        return await websocket.receive()
+    left = session.last_active + settings.idle_close_s - time.monotonic()
+    try:
+        return await asyncio.wait_for(websocket.receive(), max(0.01, left))
+    except TimeoutError:
+        await websocket.close(1000, "idle")
+        return {"type": "websocket.disconnect"}
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     await websocket.accept()
+    if not await _wait_until_ready(websocket):
+        return
     assistant = get_assistant()
-    session = Session(websocket, assistant)
+    peer = websocket.client.host if websocket.client else None
+    visitor = visitor_address(websocket.headers.get("x-forwarded-for"), peer)
+    session = Session(websocket, assistant, app.state.limit, visitor)
 
     await session.send_json(
         {
@@ -545,25 +679,28 @@ async def websocket_endpoint(websocket: WebSocket):
             "tts_sample_rate": assistant.tts.sample_rate,
             "asr_model": assistant.asr.model_size,
             "llm_backend": assistant.llm_backend,
+            "devices": [m.device for m in assistant.kb.graph.manuals],
         }
     )
 
     try:
         while True:
-            message = await websocket.receive()
+            message = await _receive(websocket, session)
             if message["type"] == "websocket.disconnect":
                 break
             if (data := message.get("bytes")) is not None:
                 await session.on_audio(data)
             elif (text := message.get("text")) is not None:
-                import json
-
                 payload = json.loads(text)
                 command = payload.get("type")
                 if command == "flush":
                     await session.flush()
                 elif command == "image":
                     await session.on_image(str(payload.get("data", "")))
+                elif command == "text":
+                    await session.on_text(str(payload.get("text", "")), payload.get("language"))
+                elif command == "hush":
+                    await session.barge_in()
                 elif command == "reset":
                     await session.reset()
     except WebSocketDisconnect:

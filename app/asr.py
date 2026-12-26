@@ -13,17 +13,22 @@ all of it. Two consequences drive the design here:
 from __future__ import annotations
 
 import logging
+import math
 import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from faster_whisper import WhisperModel
 
 from .audio import load_audio
 from .config import settings
 from .language import detect_text_language
+
+try:
+    from faster_whisper import WhisperModel
+except ImportError:  # the hosted-only image leaves it out
+    WhisperModel = object
 
 log = logging.getLogger(__name__)
 
@@ -271,7 +276,38 @@ class SarvamASR(RoutedASR):
         )
 
 
-def build_asr() -> ASR:
+class HostedASR:
+    """Sarvam for every language, with nothing local behind it. There are no partial
+    transcripts: each would be a paid call for text that is thrown away."""
+
+    def __init__(self, client=None):
+        from .sarvam import SarvamClient
+
+        self.client = client or SarvamClient()
+        self.model_size = settings.sarvam_stt_model
+
+    def route(self, audio: np.ndarray) -> str | None:
+        return None
+
+    def is_hosted(self, language: str | None) -> bool:
+        return True
+
+    def transcribe(self, audio: np.ndarray, **kwargs) -> Transcript:
+        return Transcript(text="")
+
+    def transcribe_final(self, audio: np.ndarray, **kwargs) -> Transcript:
+        seconds = len(audio) / settings.sample_rate
+        try:
+            text, detected = self.client.transcribe(audio)
+        except Exception as exc:
+            log.warning("Sarvam ASR failed (%s); asking to repeat.", type(exc).__name__)
+            return Transcript(text="…", avg_logprob=-math.inf, duration_s=seconds)
+        return Transcript(text, detected or detect_text_language(text), duration_s=seconds)
+
+
+def build_asr() -> ASR | HostedASR:
+    if settings.hosted_only:
+        return HostedASR()
     if settings.asr_engine == "sarvam":
         try:
             return SarvamASR()

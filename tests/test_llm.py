@@ -231,3 +231,14 @@ def test_unknown_backend_is_rejected():
         assert "nonexistent" in str(exc)
     else:
         raise AssertionError("expected ValueError")
+
+
+def test_listed_facts_are_found_in_other_word_forms_but_not_across_sentences():
+    from eval.llm_ablation import states
+
+    assert states("outdoor unit", "A communication error between the indoor and outdoor units.")
+    assert states("10 percent", "It must stay within ten percent of the rated value.")
+    assert states("heat", "That is F04, heating takes too long.")
+    assert states("F04", "The codes are F04 and F20.") and not states("F04", "The code is F20.")
+    assert not states("water level sensor", "Check the water level. Then replace the sensor.")
+    assert not states("drain pump", "Replace the water inlet valve.")
