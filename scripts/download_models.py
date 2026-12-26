@@ -47,6 +47,8 @@ def main() -> int:
     ]
     print("Downloading models...")
     fetch(SILERO_VAD, MODELS / "silero_vad.onnx")
+    if settings.hosted_only:  # speech is hosted; only the voice detector runs here
+        voices = []
     for voice in voices:
         fetch(piper_url(voice), MODELS / "piper" / f"{voice}.onnx")
         fetch(piper_url(voice) + ".json", MODELS / "piper" / f"{voice}.onnx.json")
@@ -64,6 +66,10 @@ def main() -> int:
         SparseTextEmbedding("Qdrant/bm25")
     except ImportError:
         print("  skip    embedding cache (fastembed not installed yet)")
+
+    if settings.hosted_only:
+        print("Done.")
+        return 0
 
     from faster_whisper.utils import download_model
 

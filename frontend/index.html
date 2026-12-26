@@ -1,176 +1,777 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="icon" href="data:,">
-<title>Technician Voice Assistant</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<!-- Address of the voice server, such as https://voice.example.com. Empty means the server
+     that sent this page. Set it to host the page somewhere that never sleeps. -->
+<meta name="voice-server" content="">
+<title>Grounded Voice: fault codes answered aloud</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2cfb8'/%3E%3Cpath d='M10 8h12M10 16h12M10 24h12M9 9v6M9 17v6' stroke='%2315241a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
-  /* Design tokens from the "Synthetic Intelligence Console" system.
-     Fonts are referenced but never fetched: the whole stack runs offline, and a
-     blocking webfont request would be the only thing in the page that needs a
-     network. Local JetBrains Mono is used when present, else the system mono. */
+  /* The page borrows from what is already in the technician's hand: an air conditioner's
+     remote. Its LCD shows the fault code in the same seven segments as the machine, and one
+     large key does the main thing. Everything else stays flat, like the job sheet beside it.
+
+     Anek is one family drawn for Latin, Devanagari and Tamil, so a sentence that mixes a
+     Latin code into Hindi still looks like one sentence. The files are local because the
+     assistant has to work with no network. */
+  @font-face {
+    font-family: "Anek"; src: url("static/fonts/anek-latin.woff2") format("woff2");
+    font-weight: 100 800; font-stretch: 75% 125%; font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+      U+2000-200B, U+200E-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+  }
+  @font-face {
+    font-family: "Anek"; src: url("static/fonts/anek-devanagari.woff2") format("woff2");
+    font-weight: 100 800; font-display: swap;
+    unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF;
+  }
+  @font-face {
+    font-family: "Anek"; src: url("static/fonts/anek-tamil.woff2") format("woff2");
+    font-weight: 100 800; font-display: swap; unicode-range: U+0964-0965, U+0B82-0BFA;
+  }
+
   :root {
-    --bg: #050505;
-    --panel: #121212;
-    --raised: #1a1a1a;
-    --border: #2a3a3a;
-    --accent: #00f5ff;
-    --text: #e5e2e1;
-    --muted: #7c8a8a;
-    --error: #ff4d4d;
-    --warn: #ffb86c;
-    --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
-    --sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --enamel: #e6ecee; --casing: #fbfcfc; --ink: #13232b; --soft: #4b5e67; --rule: #c6d1d6;
+    --hover: #eef3f4; --seat: #d5dee2;
+    --lcd: #c2cfb8; --lcd-ink: #15241a; --ghost: rgba(21, 36, 26, .07);
+    --go: #0b6e4f; --go-low: #07503a; --go-ink: #fff;
+    --stop: #b3261e; --stop-low: #861a14; --stop-ink: #fff;
+    --caution: #ffc531; --caution-ink: #2a1f00;
+    --focus: #0b57d0; --edge: rgba(255, 255, 255, .7);
   }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --enamel: #0f181d; --casing: #18242a; --ink: #e8eff1; --soft: #a3b4bb; --rule: #31424a;
+      --hover: #20303a; --seat: #0f181d;
+      --lcd: #a9dcc2; --lcd-ink: #0a2419; --ghost: rgba(10, 36, 25, .08);
+      --go: #3dbd8d; --go-low: #23845f; --go-ink: #04251a;
+      --stop: #ff8a80; --stop-low: #b9574f; --stop-ink: #3b0703;
+      --focus: #8ab8ff; --edge: rgba(255, 255, 255, .06);
+    }
+  }
+
   * { box-sizing: border-box; }
-  html, body { height: 100%; }
+  html, body { height: 100%; margin: 0; }
   body {
-    margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans);
-    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--enamel); color: var(--ink);
+    font: 400 18px/1.5 "Anek", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .app {
+    height: 100dvh; max-width: 1280px; margin: 0 auto; padding: 24px;
+    display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px;
   }
 
-  /* ---- header ---- */
-  header {
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    padding: 12px 24px; border-bottom: 1px solid var(--border); background: var(--panel);
+  /* ---- the remote ---- */
+  .remote {
+    display: flex; flex-direction: column; align-items: center; min-height: 0; overflow-y: auto;
+    padding: 20px 20px 22px; border-radius: 40px; background: var(--casing);
+    box-shadow: 0 1px 0 var(--edge) inset, 0 -3px 0 rgba(19, 35, 43, .07) inset,
+      0 24px 44px -28px rgba(19, 35, 43, .5);
   }
-  .title { font-family: var(--mono); font-size: 18px; font-weight: 600; letter-spacing: .05em; }
-  .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .pill {
-    font-family: var(--mono); font-size: 10px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: .05em; color: var(--muted); border: 1px solid var(--border);
-    padding: 4px 8px; display: flex; align-items: center; gap: 6px; white-space: nowrap;
+  .lcd {
+    width: 100%; padding: 12px 16px 14px; border-radius: 22px;
+    background: var(--lcd); color: var(--lcd-ink);
+    box-shadow: 0 3px 7px rgba(10, 25, 15, .3) inset, 0 0 0 1px rgba(10, 25, 15, .22) inset;
   }
-  .pill b { color: var(--text); font-weight: 600; }
-  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
-  .dot.live { background: var(--accent); box-shadow: 0 0 4px var(--accent); }
-  .dot.err  { background: var(--error); }
+  .lcd-top { display: flex; justify-content: space-between; align-items: center; height: 24px; }
+  .langs { display: flex; gap: 12px; font-size: 16px; font-weight: 650; line-height: 24px; }
+  .langs span { opacity: .22; }
+  .langs span.on { opacity: 1; }
+  .level { display: flex; align-items: flex-end; gap: 3px; height: 18px; }
+  .level i { width: 5px; background: var(--ghost); border-radius: 1px; }
+  .level i.on { background: var(--lcd-ink); }
+  .digits { display: flex; justify-content: center; gap: 6px; margin: 10px 0 8px; }
+  .digits svg { height: 104px; width: auto; overflow: visible; }
+  .digits polygon { fill: var(--ghost); }
+  .digits polygon.on { fill: var(--lcd-ink); }
+  .lcd-words { min-height: 66px; text-align: center; line-height: 1.25; }
+  .lcd-state { font-size: 21px; font-weight: 650; }
+  .lcd-detail { font-size: 16px; font-stretch: 92%; }
 
-  /* ---- mic stage ---- */
-  .stage {
-    display: flex; align-items: center; justify-content: center; gap: 24px;
-    padding: 20px; border-bottom: 1px solid var(--border);
+  .dock { width: 100%; margin: auto 0; display: flex; flex-direction: column; align-items: center; }
+  .talk {
+    flex: none; width: 148px; height: 148px; margin: 34px 0 34px; padding: 0; border: 0;
+    border-radius: 50%; background: var(--go); color: var(--go-ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    font-size: 19px; font-weight: 650; line-height: 1.12;
+    box-shadow: 0 0 0 11px var(--seat), 0 -7px 0 var(--go-low) inset;
+    transition: background .15s, box-shadow .08s, transform .08s;
   }
-  .mic-wrap { position: relative; width: 120px; height: 120px; }
-  .ring {
-    position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--border);
-    /* Scaled by the live mic level; transform-only so it never triggers layout. */
-    transform: scale(1); transition: transform 80ms linear, border-color 200ms;
-    pointer-events: none;
-  }
-  .ring.active { border-color: var(--accent); }
-  button.mic {
-    position: absolute; inset: 12px; border-radius: 50%; cursor: pointer;
-    background: transparent; border: 1px solid var(--accent); color: var(--accent);
-    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .08em;
-    text-transform: uppercase; transition: background 150ms, color 150ms;
-  }
-  button.mic:hover { background: rgba(0, 245, 255, .08); }
-  button.mic.recording { background: var(--accent); color: #050505; }
-  .stage-side { display: flex; flex-direction: column; gap: 8px; min-width: 150px; }
-  .status { font-family: var(--mono); font-size: 12px; color: var(--muted); min-height: 16px; }
-  button.ghost {
-    background: transparent; border: 1px solid var(--border); color: var(--muted);
-    font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .05em;
-    padding: 8px 12px; cursor: pointer;
-  }
-  button.ghost:hover:not(:disabled) { color: var(--text); border-color: var(--text); }
-  button.ghost:disabled { opacity: .35; cursor: not-allowed; }
+  .talk svg { width: 34px; height: 34px; }
+  .talk.stop svg { fill: currentColor; }
+  .talk span { max-width: 6em; }
+  .talk:active { transform: translateY(2px); box-shadow: 0 0 0 11px var(--seat), 0 -2px 0 var(--go-low) inset; }
+  .talk.live { background: var(--casing); color: var(--go); box-shadow: 0 0 0 11px var(--seat), 0 0 0 5px var(--go) inset; }
+  .talk.stop { background: var(--stop); color: var(--stop-ink); box-shadow: 0 0 0 11px var(--seat), 0 -7px 0 var(--stop-low) inset; }
+  .talk:focus-visible { outline-offset: 14px; }
 
-  /* ---- transcript ---- */
-  #log { flex: 1; overflow-y: auto; padding: 16px 24px; display: flex; flex-direction: column; gap: 12px; }
-  .row { display: flex; }
-  .row.user { justify-content: flex-end; }
-  .bubble { max-width: 68%; padding: 10px 14px; border-radius: 1rem; font-size: 14px; line-height: 20px; }
-  .user .bubble { background: var(--raised); border: 1px solid var(--border); }
-  .bot  .bubble { background: transparent; border: 1px solid var(--accent); color: #d6feff; }
-  .partial .bubble { border-style: dashed; color: var(--muted); font-style: italic; }
-  .caret { display: inline-block; width: 7px; height: 14px; background: var(--accent);
-           vertical-align: -2px; margin-left: 3px; animation: blink 1s steps(2) infinite; }
-  @keyframes blink { 50% { opacity: 0; } }
-  .sources { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-  .chip { font-family: var(--mono); font-size: 10px; color: var(--muted);
-          border: 1px solid var(--border); padding: 2px 6px; }
-  .note { align-self: center; font-family: var(--mono); font-size: 11px; color: var(--muted); }
-  .note.error { color: var(--error); }
-
-  /* ---- speaking indicator ---- */
-  #speaking {
-    display: none; align-items: center; gap: 10px; padding: 8px 24px;
-    border-top: 1px solid var(--border); font-family: var(--mono); font-size: 11px;
-    color: var(--accent); text-transform: uppercase; letter-spacing: .05em;
+  .keys { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .key {
+    min-height: 68px; padding: 8px 4px 6px; border: 0; border-radius: 16px; background: var(--enamel);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 15px; line-height: 1.2;
   }
-  #speaking.on { display: flex; }
-  .bars { display: flex; gap: 2px; align-items: flex-end; height: 14px; }
-  .bars i { width: 3px; background: var(--accent); animation: eq .9s ease-in-out infinite; }
-  .bars i:nth-child(2) { animation-delay: .15s; }
-  .bars i:nth-child(3) { animation-delay: .3s; }
-  @keyframes eq { 0%,100% { height: 4px; } 50% { height: 14px; } }
+  .key:hover { background: var(--seat); }
+  .key svg, .manual svg { width: 22px; height: 22px; flex: none; }
 
-  /* ---- metrics ---- */
-  .metrics { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--border); }
-  .cell { padding: 10px 16px; border-right: 1px solid var(--border); background: var(--panel); }
-  .cell:last-child { border-right: none; }
-  .cell .label { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .05em;
-                 text-transform: uppercase; color: var(--muted); }
-  .cell .value { font-family: var(--mono); font-size: 24px; font-weight: 700; line-height: 32px; }
-  .cell.total .value { color: var(--accent); }
+  .brand { padding-top: 16px; text-align: center; font-size: 15px; line-height: 1.35; color: var(--soft); }
+  .brand strong { display: block; color: var(--ink); font-size: 21px; font-weight: 700; font-stretch: 112%; }
 
-  @media (max-width: 720px) {
-    .metrics { grid-template-columns: repeat(2, 1fr); }
-    .stage { flex-direction: column; }
-    .bubble { max-width: 88%; }
+  /* ---- the job sheet ---- */
+  .sheet { display: flex; flex-direction: column; min-height: 0; background: var(--casing); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; }
+  #log { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 40px 28px; overscroll-behavior: contain; }
+
+  .intro { max-width: 640px; padding: 28px 0 0; }
+  .intro h1 { margin: 0 0 6px; font-size: 38px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em; }
+  .intro p { margin: 0 0 22px; color: var(--soft); max-width: 34em; }
+  .sample {
+    display: block; width: calc(100% + 24px); padding: 13px 12px; margin: 0 -12px; text-align: left;
+    background: none; border: 0; border-top: 1px solid var(--rule); font-size: 20px; line-height: 1.35;
   }
+  .sample:last-of-type { border-bottom: 1px solid var(--rule); }
+  .sample:hover { background: var(--hover); }
+  .sample small { display: block; font-size: 15px; color: var(--soft); }
+  .intro .covers { margin: 18px 0 0; font-size: 16px; }
+
+  .turn { max-width: 720px; padding: 26px 0 28px; }
+  .turn + .turn { border-top: 1px solid var(--rule); }
+  .asked { margin: 0 0 12px; font-size: 18px; color: var(--soft); }
+  .asked img { display: block; max-width: 220px; max-height: 160px; margin-bottom: 8px; border-radius: 8px; }
+  .asked.partial::after { content: ""; display: inline-block; width: .5em; height: 1.05em; margin-left: .2em; vertical-align: -.18em; background: var(--go); }
+  .fault { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 8px; }
+  .code {
+    padding: 3px 10px 1px; border-radius: 6px; background: var(--lcd); color: var(--lcd-ink);
+    font-size: 22px; font-weight: 700; font-stretch: 84%; line-height: 1.3; box-shadow: 0 0 0 1px rgba(10, 25, 15, .2) inset;
+  }
+  .fault b { font-size: 24px; font-weight: 700; line-height: 1.2; }
+  .fault small { flex-basis: 100%; font-size: 16px; color: var(--soft); }
+  .say { margin: 0; font-size: 21px; line-height: 1.5; max-width: 32em; text-wrap: pretty; }
+  .say + .say { margin-top: 10px; }
+  .notice { margin: 0 0 6px; color: var(--soft); font-size: 17px; }
+
+  .progress { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; font-weight: 650; }
+  .progress ol { flex: 1; max-width: 300px; display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .progress li { flex: 1; height: 8px; border-radius: 2px; background: var(--rule); }
+  .progress li.done { background: var(--go); }
+  .progress + .notice { margin-bottom: 2px; }
+  .step { font-size: 26px; line-height: 1.38; font-weight: 500; }
+  .step:empty { min-height: 2.76em; color: var(--soft); }  /* while "Step 2 of 4" is being said */
+  .step:empty::before { content: "\2026"; }
+  .caution {
+    display: flex; align-items: center; gap: 10px; margin: 16px 0 0; padding: 9px 14px; border-radius: 6px;
+    background: var(--caution); color: var(--caution-ink); font-size: 17px; font-weight: 600; line-height: 1.3;
+  }
+  .caution svg { width: 24px; height: 24px; flex: none; }
+
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .row:empty { display: none; }
+  .act { min-height: 48px; padding: 9px 18px; border-radius: 10px; border: 1.5px solid var(--ink); background: none; font-weight: 600; line-height: 1.25; }
+  .act:hover { background: var(--hover); }
+  .act.main { background: var(--go); border-color: var(--go); color: var(--go-ink); }
+  .act.main:hover { background: var(--go-low); border-color: var(--go-low); }
+  .manual { display: inline-flex; align-items: center; gap: 8px; margin: 14px 18px 0 0; font-size: 17px; }
+  .manual:hover { text-decoration-thickness: 2px; }
+
+  details.timing { margin-top: 14px; font-size: 16px; color: var(--soft); }
+  details.timing summary { cursor: pointer; width: fit-content; }
+  details.timing dl { display: grid; grid-template-columns: max-content max-content; gap: 2px 24px; margin: 8px 0 0 18px; }
+  details.timing dt, details.timing dd { margin: 0; }
+  details.timing dd { text-align: right; font-variant-numeric: tabular-nums; }
+  .problem { margin: 0; font-size: 19px; color: var(--stop); font-weight: 600; }
+
+  #ask { display: flex; gap: 10px; padding: 14px 16px; border-top: 1px solid var(--rule); }
+  #ask input { flex: 1; min-width: 0; height: 52px; padding: 2px 16px 0; border: 1.5px solid var(--rule); border-radius: 10px; background: var(--casing); }
+  #ask input::placeholder { color: var(--soft); opacity: 1; }
+  #ask input:focus { outline: 3px solid var(--focus); outline-offset: -1px; border-color: transparent; }
+
+  /* ---- one hand, on a ladder: LCD on top, the large key under the thumb ---- */
+  @media (max-width: 900px) {
+    .app { display: flex; flex-direction: column; padding: 0; gap: 0; background: var(--casing); }
+    .remote, .sheet { display: contents; }
+    .lcd {
+      order: 1; width: auto; margin: 0; border-radius: 0 0 22px 22px; padding: calc(10px + env(safe-area-inset-top)) 18px 12px;
+      display: grid; grid-template-columns: auto 1fr; column-gap: 18px; align-items: center;
+    }
+    .lcd-top { grid-column: 2; grid-row: 1; }
+    .digits { grid-column: 1; grid-row: 1 / span 2; margin: 0; gap: 3px; }
+    .digits svg { height: 66px; }
+    .lcd-words { grid-column: 2; min-height: 48px; text-align: left; }
+    .lcd-state { font-size: 19px; }
+    .lcd-detail { font-size: 15px; }
+    #log { order: 2; padding: 4px 20px 20px; }
+    #ask { order: 3; padding: 10px 12px 0; }
+    .dock { order: 4; }
+    .intro { padding-top: 18px; }
+    .intro h1 { font-size: 30px; }
+    .sample { font-size: 19px; padding: 11px 12px; }
+    .turn { padding: 20px 0 22px; }
+    .say { font-size: 20px; }
+    .step { font-size: 24px; }
+    .brand { display: none; }
+    .row .act { flex: 1 1 auto; }
+  }
+  @media (max-width: 900px) {
+    .dock { margin: 0; display: grid; grid-template-columns: 2.5fr 1fr 1fr 1fr; gap: 8px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
+    .keys { display: contents; }
+    .key { min-height: 64px; padding: 8px 1px 6px; font-size: 14px; font-stretch: 82%; white-space: nowrap; }
+    .talk { width: 100%; height: 64px; margin: 0; border-radius: 16px; flex-direction: row; gap: 6px; font-size: 18px; font-stretch: 90%; white-space: nowrap; box-shadow: 0 -4px 0 var(--go-low) inset; }
+    .talk:active { box-shadow: 0 -1px 0 var(--go-low) inset; }
+    .talk.live { box-shadow: 0 0 0 4px var(--go) inset; }
+    .talk.stop { box-shadow: 0 -4px 0 var(--stop-low) inset; }
+    .talk svg { width: 24px; height: 24px; }
+    .talk span { max-width: none; }
+    .talk:focus-visible { outline-offset: 2px; }
+  }
+  @media (max-height: 760px) and (min-width: 901px) {
+    .digits svg { height: 78px; }
+    .talk { width: 124px; height: 124px; margin: 26px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-
-<header>
-  <div>
-    <div class="title">Technician Voice Assistant</div>
-    <div class="subtitle">streaming ASR &rarr; grounded LLM &rarr; TTS</div>
-  </div>
-  <div class="pills">
-    <span class="pill">ASR <b id="p-asr">-</b></span>
-    <span class="pill">LLM <b id="p-llm">-</b></span>
-    <span class="pill">KB <b id="p-kb">-</b></span>
-    <span class="pill"><i class="dot" id="p-dot"></i><b id="p-conn">disconnected</b></span>
-  </div>
-</header>
-
-<div class="stage">
-  <div class="mic-wrap">
-    <div class="ring" id="ring"></div>
-    <button class="mic" id="mic">Start</button>
-  </div>
-  <div class="stage-side">
-    <div class="status" id="status">Click to start talking</div>
-    <button class="ghost" id="interrupt" disabled>Interrupt</button>
-    <button class="ghost" id="reset" disabled>Reset</button>
-    <button class="ghost" id="photo">Send photo</button>
+<main class="app">
+  <section class="remote" aria-label="Controls">
+    <div class="lcd">
+      <div class="lcd-top">
+        <div class="langs" id="langs" aria-hidden="true"><span data-lang="en">EN</span><span data-lang="hi">हि</span><span data-lang="ta">த</span></div>
+        <div class="level" id="level" aria-hidden="true"></div>
+      </div>
+      <div class="digits" id="digits" aria-hidden="true"></div>
+      <div class="lcd-words" role="status">
+        <div class="lcd-state" id="lcd-state">Connecting</div>
+        <div class="lcd-detail" id="lcd-detail"></div>
+      </div>
+    </div>
+    <div class="dock">
+      <button class="talk" id="talk" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path id="talk-icon" d=""/></svg>
+        <span id="talk-label">Talk</span>
+      </button>
+      <div class="keys">
+        <button class="key" id="photo" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A1.5 1.5 0 0 1 4.500 7H7.500l1.500-2.500h6L16.500 7h3A1.500 1.500 0 0 1 21 8.500v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500z"/><circle cx="12" cy="12.800" r="3.600"/></svg>
+          Photo
+        </button>
+        <button class="key" id="sound" type="button" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path id="sound-icon" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>
+          <span id="sound-label">Sound on</span>
+        </button>
+        <button class="key" id="reset" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5v5h5M5.500 10a7.300 7.300 0 1 1-.700 4.500"/></svg>
+          Start over
+        </button>
+      </div>
+    </div>
+    <div class="brand"><strong>Grounded Voice</strong><a href="https://github.com/Ritik650/grounded-voice">Code and test results on GitHub</a></div>
     <input type="file" id="photo-file" accept="image/*" capture="environment" hidden>
+  </section>
+
+  <section class="sheet" aria-label="Conversation">
+    <div id="log" role="log"></div>
+    <form id="ask" autocomplete="off">
+      <label class="sr" for="question">Question</label>
+      <input id="question" maxlength="400" placeholder="Type a fault code or a question" enterkeyhint="send">
+      <button class="act main">Ask</button>
+    </form>
+  </section>
+</main>
+
+<template id="intro">
+  <div class="intro">
+    <h1>What is the machine showing?</h1>
+    <p>Say or type the fault code. You hear the answer from the maker’s own manual, with the page it came from.</p>
+    <button class="sample" type="button" data-ask="What does E7 mean on the Daikin?">What does E7 mean on the Daikin?</button>
+    <button class="sample" type="button" data-ask="Walk me through F24 on the washer">Walk me through F24 on the washer</button>
+    <button class="sample" type="button" data-ask="Which codes need a new drain pump?">Which codes need a new drain pump?</button>
+    <button class="sample" type="button" data-ask="डाइकिन एसी पर E7 एरर का क्या मतलब है?"><span lang="hi">डाइकिन एसी पर E7 एरर का क्या मतलब है?</span><small>Hindi: what does error E7 mean on the Daikin AC?</small></button>
+    <button class="sample" type="button" data-ask="வாஷரில் F36 காட்டுகிறது"><span lang="ta">வாஷரில் F36 காட்டுகிறது</span><small>Tamil: the washer shows F36</small></button>
+    <p class="covers" id="covers"></p>
   </div>
-</div>
-
-<div id="log"></div>
-
-<div id="speaking"><span class="bars"><i></i><i></i><i></i></span> speaking &mdash; say anything to interrupt</div>
-
-<div class="metrics">
-  <div class="cell"><div class="label">ASR</div><div class="value" id="m-asr">-</div></div>
-  <div class="cell"><div class="label">Retrieval</div><div class="value" id="m-ret">-</div></div>
-  <div class="cell"><div class="label">LLM</div><div class="value" id="m-llm">-</div></div>
-  <div class="cell"><div class="label">TTS first</div><div class="value" id="m-tts">-</div></div>
-  <div class="cell total"><div class="label">First audio</div><div class="value" id="m-e2e">-</div></div>
-</div>
+</template>
 
 <script>
 "use strict";
 
-// The worklet runs on the audio thread. It only reframes and converts: anything
-// heavier here causes dropouts, because a missed deadline is a glitch, not a delay.
+// ---------- words on the page ----------
+
+const LCD = {
+  connecting: ["Connecting", ""],
+  warming: ["Warming up", "Loading the speech models. This can take a minute."],
+  offline: ["Not connected", "Trying again"],
+  asleep: ["Resting", "Ask something to wake it"],
+  ready: ["Ready", "Press Talk, or type a question"],
+  listening: ["Listening", "Ask about a fault code"],
+  hearing: ["Hearing you", ""],
+  thinking: ["Checking the manual", ""],
+  speaking: ["Speaking", ""],
+};
+const TALK = {
+  talk: ["Talk", "M12 3.500a3 3 0 0 0-3 3V11a3 3 0 0 0 6 0V6.500a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"],
+  live: ["Stop listening", "M12 3.500a3 3 0 0 0-3 3V11a3 3 0 0 0 6 0V6.500a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"],
+  stop: ["Stop speaking", "M7 7h10v10H7z"],
+};
+// Buttons after an answer: [label, what is asked]. In the language of the conversation, since
+// the reply follows the language of the question.
+const NEXT = {
+  en: [["Show the steps", "Guide me step by step"], ["Which part?", "Which part do I need?"], ["Create a ticket", "Create a service ticket"]],
+  hi: [["चरण दिखाओ", "चरण बताओ"], ["कौन सा पार्ट?", "कौन सा पार्ट चाहिए?"], ["टिकट बनाओ", "टिकट बनाओ"]],
+  ta: [["படிகளைக் காட்டு", "படிப்படியாகச் சொல்லுங்கள்"], ["எந்த பாகம்?", "எந்த பாகம் தேவை?"], ["டிக்கெட் உருவாக்கு", "டிக்கெட் உருவாக்கு"]],
+};
+const GUIDE = {
+  en: { step: (n, of) => `Step ${n} of ${of}`, back: "Back", repeat: "Repeat", next: "Next step", caution: "Switch the power off before touching any connector." },
+  hi: { step: (n, of) => `चरण ${n} / ${of}`, back: "पिछला", repeat: "दोहराओ", next: "अगला चरण", caution: "कोई भी कनेक्टर छूने से पहले बिजली बंद करें।" },
+  ta: { step: (n, of) => `படி ${n} / ${of}`, back: "முந்தைய", repeat: "மீண்டும்", next: "அடுத்த படி", caution: "எந்த இணைப்பியையும் தொடும் முன் மின்சாரத்தை அணைக்கவும்." },
+};
+// Sentences the server speaks that the page already shows another way (app/language.py).
+const SHOWN_AS_BUTTONS = new Set(["Say next or repeat.", "अगला या दोहराओ बोलिए।", "அடுத்தது அல்லது மீண்டும் என்று சொல்லுங்கள்."]);
+const NOTICES = new Set(["मैनुअल का जवाब अंग्रेज़ी में है।", "कृपया इसे स्क्रीन पर पढ़िए।", "கையேட்டின் பதில் ஆங்கிலத்தில் உள்ளது.", "திரையில் படிக்கவும்."]);
+// Said aloud while a guide is open, these move the same card on instead of starting a new one.
+const NAVIGATION = /^\W*(next( step)?|done|continue|go on|repeat( (it|that))?|again|(go )?back|previous( step)?|अगला( चरण)?|आगे|हो गया|दोहराओ|दोहराएँ|फिर से|पिछला( चरण)?|அடுத்த(து| படி)?|முடிந்தது|மீண்டும்|முந்தைய(து| படி)?)\W*$/iu;
+const STAGES = [["asr", "Recognising speech"], ["vision", "Reading the photo"], ["retrieval", "Finding the answer"], ["llm", "Wording it"]];
+const IDLE_MS = 3 * 60 * 1000;  // an open socket keeps a pay-per-use server running
+
+const $ = (id) => document.getElementById(id);
+const log = $("log");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+const S = {
+  ws: null, link: "connecting", retry: 1000, retryTimer: 0, queue: [], idleTimer: 0,
+  recording: false, hearing: false, thinking: false, speaking: false, audioDone: true,
+  lang: "", codes: [], detail: "", trouble: null, sound: true,
+  turn: null, partial: null, awaiting: null,
+  sampleRate: 16000, ttsRate: 22050, stream: null, micCtx: null, micLevel: null,
+  playCtx: null, outLevel: null, nextPlayAt: 0, sources: [],
+};
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function icon(path) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "1.8");
+  svg.setAttribute("stroke-linejoin", "round"); svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(document.createElementNS("http://www.w3.org/2000/svg", "path"));
+  svg.firstChild.setAttribute("d", path);
+  return svg;
+}
+
+// ---------- the LCD ----------
+
+// Fault codes only use letters that seven segments can draw, which is why machines use them.
+const SEGMENTS = {
+  0: "abcdef", 1: "bc", 2: "abdeg", 3: "abcdg", 4: "bcfg", 5: "acdfg", 6: "acdefg", 7: "abc", 8: "abcdefg", 9: "abcdfg",
+  A: "abcefg", C: "adef", E: "adefg", F: "aefg", H: "bcefg", J: "bcde", L: "def", P: "abefg", U: "bcdef", "-": "g", " ": "",
+};
+const digits = [0, 1, 2].map(() => {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), g = document.createElementNS(NS, "g");
+  svg.setAttribute("viewBox", "0 0 60 96"); g.setAttribute("transform", "translate(8 0) skewX(-5)");
+  const across = (y) => `8,${y} 13,${y - 5} 41,${y - 5} 46,${y} 41,${y + 5} 13,${y + 5}`;
+  const down = (x, y) => `${x},${y} ${x + 5},${y + 5} ${x + 5},${y + 31} ${x},${y + 36} ${x - 5},${y + 31} ${x - 5},${y + 5}`;
+  const shapes = { a: across(8), g: across(48), d: across(88), f: down(6, 10), b: down(48, 10), e: down(6, 50), c: down(48, 50) };
+  const parts = {};
+  for (const [name, points] of Object.entries(shapes)) {
+    parts[name] = document.createElementNS(NS, "polygon");
+    parts[name].setAttribute("points", points);
+    g.append(parts[name]);
+  }
+  svg.append(g); $("digits").append(svg);
+  return parts;
+});
+function drawDigits(lit) {
+  digits.forEach((parts, i) => { for (const name in parts) parts[name].classList.toggle("on", (lit[i] || "").includes(name)); });
+}
+const drawText = (text) => drawDigits([...text.toUpperCase().padEnd(3).slice(0, 3)].map((ch) => SEGMENTS[ch] ?? "g"));
+
+const bars = Array.from({ length: 8 }, (_, i) => { const bar = el("i"); bar.style.height = `${5 + i * 1.85}px`; $("level").append(bar); return bar; });
+function drawLevel(level) { bars.forEach((bar, i) => bar.classList.toggle("on", level * bars.length > i)); }
+
+function mode() {
+  if (S.link !== "open") return S.link;
+  if (S.speaking) return "speaking";
+  if (S.thinking) return "thinking";
+  if (S.hearing) return "hearing";
+  return S.recording ? "listening" : "ready";
+}
+
+function render() {
+  const now = mode();
+  let [state, detail] = LCD[now];
+  if (S.trouble && now === "ready") [state, detail] = S.trouble;
+  else if (S.detail && ["ready", "listening", "speaking"].includes(now)) detail = S.detail;
+  $("lcd-state").textContent = state;
+  $("lcd-detail").textContent = detail;
+  for (const span of $("langs").children) span.classList.toggle("on", span.dataset.lang === S.lang);
+
+  const key = S.speaking ? "stop" : S.recording ? "live" : "talk";
+  $("talk").className = "talk " + key;
+  $("talk-label").textContent = TALK[key][0];
+  $("talk-icon").setAttribute("d", TALK[key][1]);
+}
+
+// One clock for everything on the LCD that moves.
+let tick = 0;
+setInterval(() => {
+  tick++;
+  const now = mode();
+  if (["thinking", "connecting", "warming"].includes(now)) {
+    if (calm.matches) drawText("---");
+    else drawDigits([0, 1, 2].map((i) => "abcdef"[(tick + i) % 6]));  // a lit segment going round
+  } else if (S.codes.length > 1 && !calm.matches) {
+    drawText(S.codes[Math.floor(tick / 14) % S.codes.length]);  // machines show several codes in turn
+  } else {
+    drawText(S.codes[0] || (now === "offline" || now === "asleep" ? "" : "--"));
+  }
+  drawLevel(S.speaking ? peak(S.outLevel) * 1.6 : S.recording ? peak(S.micLevel) * 1.8 : 0);
+}, 90);
+
+function peak(analyser) {
+  if (!analyser) return 0;
+  const data = new Uint8Array(analyser.fftSize);
+  analyser.getByteTimeDomainData(data);
+  return data.reduce((max, v) => Math.max(max, Math.abs(v - 128)), 0) / 128;
+}
+
+// ---------- the job sheet ----------
+
+function showIntro() {
+  log.replaceChildren($("intro").content.cloneNode(true));
+  for (const button of log.querySelectorAll(".sample")) button.onclick = () => ask(button.dataset.ask);
+  showDevices();
+}
+function showDevices() {
+  const covers = $("covers");
+  if (covers && S.devices?.length) covers.textContent = `Manuals loaded: ${S.devices.join(", ")}.`;
+}
+const toEnd = () => { log.scrollTop = log.scrollHeight; };
+
+// Each turn has fixed slots, so nothing on it depends on the order its messages arrive in.
+function addTurn(question, { photo, partial } = {}) {
+  log.querySelector(".intro")?.remove();
+  S.turn?.actions.replaceChildren();
+  const turn = { node: el("article", "turn"), asked: el("p", "asked" + (partial ? " partial" : ""), question) };
+  if (photo) { const img = el("img"); img.src = photo; img.alt = "Photo you sent"; turn.asked.prepend(img); }
+  for (const slot of ["head", "body", "links", "actions", "timing"]) turn[slot] = el("div", slot === "actions" ? "row" : "");
+  turn.node.append(turn.asked, turn.head, turn.body, turn.links, turn.actions, turn.timing);
+  log.append(turn.node);
+  toEnd();
+  return turn;
+}
+
+function faultLine(faults) {
+  const line = el("p", "fault");
+  for (const fault of faults) if (fault.code) line.append(el("span", "code", fault.code));
+  if (faults.length === 1) line.append(el("b", "", faults[0].title));
+  line.append(el("small", "", [...new Set(faults.map((f) => f.device))].join(", ")));
+  return line;
+}
+function manualLink({ label, url }) {
+  const link = el("a", "manual");
+  link.href = url; link.target = "_blank"; link.rel = "noopener";
+  link.append(icon("M6 3.500h8.500L19 8v12.500H6zM14 3.500V8.500h5M9 12.500h7M9 16h7"), label.replace(/^.*, manual page/, "Manual page"));
+  return link;
+}
+function button(label, onclick, main) {
+  const node = el("button", "act" + (main ? " main" : ""), label);
+  node.type = "button"; node.onclick = onclick;
+  return node;
+}
+
+// The first sentence of a reply brings everything known about the turn. A guide that moves on
+// to another step arrives here again and redraws the same card.
+function beginAnswer(turn, msg) {
+  const words = GUIDE[S.lang] || GUIDE.en;
+  turn.first = msg; turn.say = turn.notice = null;
+  turn.body.replaceChildren(); turn.actions.replaceChildren();
+  if (msg.faults?.length) {
+    turn.faults = msg.faults;
+    turn.head.replaceChildren(faultLine(msg.faults));
+    S.codes = msg.faults.map((f) => f.code).filter(Boolean);
+    S.detail = msg.faults.length === 1 ? msg.faults[0].title : `${msg.faults.length} codes`;
+  }
+  if (msg.step) {
+    const [n, total] = msg.step, progress = el("div", "progress"), track = el("ol");
+    for (let i = 1; i <= total; i++) track.append(el("li", i <= n ? "done" : ""));
+    progress.append(el("span", "", words.step(n, total)), track);  // in place of the first sentence
+    turn.say = el("p", "say step");
+    turn.body.append(progress, turn.say);
+    if (!/router/i.test(turn.faults[0].device)) {
+      const caution = el("p", "caution");
+      caution.append(icon("M12 4 21.500 20h-19zM12 10v4.500M12 17.200v.100"), words.caution);
+      turn.body.append(caution);
+    }
+    const go = (word) => () => ask(word, { nav: true });
+    if (n > 1) turn.actions.append(button(words.back, go("back")));
+    turn.actions.append(button(words.repeat, go("repeat")), button(words.next, go("next"), true));
+    turn.guided = true;
+  } else {
+    addSentence(turn, msg.text);
+    for (const option of msg.options || []) {
+      const label = option[0].toUpperCase() + option.slice(1);
+      turn.actions.append(button(label, () => ask(option, { shown: label })));
+    }
+  }
+  turn.links.replaceChildren(...(msg.links || []).filter((l) => l.url.startsWith("https://")).map(manualLink));
+}
+
+function addSentence(turn, text) {
+  const [fault] = turn.faults?.length === 1 ? turn.faults : [];
+  if (fault?.code && text === `${fault.code}, ${fault.title[0].toLowerCase()}${fault.title.slice(1)}.`) return;  // the heading
+  if (SHOWN_AS_BUTTONS.has(text)) return;
+  let target = turn.say;
+  if (NOTICES.has(text)) {
+    if (!turn.notice) { turn.notice = el("p", "notice"); turn.body.insertBefore(turn.notice, turn.say); }
+    target = turn.notice;
+  } else if (!target) {
+    target = turn.say = el("p", "say");
+    turn.body.append(target);
+  }
+  target.append((target.textContent ? " " : "") + text);
+}
+
+// What to ask next goes under the words once they have stopped growing.
+function finishAnswer(turn, timings) {
+  if (!turn.first) return;
+  if (!turn.first.step && turn.faults?.length === 1 && turn.first.route !== "ticket" && !turn.actions.childElementCount) {
+    const offer = (NEXT[S.lang] || NEXT.en).slice(turn.guided ? 2 : 0);  // after the last step, only the ticket
+    turn.actions.append(...offer.map(([label, text], i) => button(label, () => ask(text), i === 0)));
+  }
+  const answer = timings?.end_to_end_first_audio, first = timings?.first_sound ?? answer;
+  if (answer) {
+    const details = el("details", "timing"), list = el("dl");
+    for (const [key, label] of STAGES) if (timings[key] !== undefined) list.append(el("dt", "", label), el("dd", "", `${Math.round(timings[key])} ms`));
+    details.append(el("summary", "", `First sound after ${(first / 1000).toFixed(1)} s${answer - first > 100 ? `, answer after ${(answer / 1000).toFixed(1)} s` : ""}`), list);
+    turn.timing.replaceChildren(details);
+  }
+  toEnd();
+}
+
+function problem(text) {
+  if (!S.turn || S.turn.first) S.turn = addTurn("");
+  S.turn.body.append(el("p", "problem", text));
+  toEnd();
+}
+
+// ---------- asking ----------
+
+function ask(text, { nav = false, shown = text } = {}) {
+  text = text.trim();
+  if (!text) return;
+  begin("final");
+  if (!nav) { newSubject(); S.turn = addTurn(shown); }
+  // A tap on "next" has no script to tell its language by, so say which one we are in.
+  transmit(nav ? { type: "text", text, language: S.lang } : { type: "text", text });
+}
+
+const newSubject = () => { S.codes = []; S.detail = ""; };
+
+// Anything still arriving belongs to the previous turn until the server echoes this one.
+function begin(echo) {
+  openSpeaker();
+  stopPlayback();
+  dropPartial();
+  S.awaiting = echo; S.thinking = true; S.trouble = null;
+  render();
+}
+
+async function sendPhoto(file) {
+  begin("photo");
+  newSubject();
+  try {
+    const data = await encodePhoto(file);
+    S.turn = addTurn("Reading the photo", { photo: data });
+    transmit({ type: "image", data: data.split(",")[1] });
+  } catch {
+    S.awaiting = null; S.thinking = false;
+    problem("That file is not a photo this page can open. Try a JPEG or PNG.");
+    render();
+  }
+}
+
+// Scaled down here: a phone photo is several megabytes and the text stays readable at 1600 px,
+// which also keeps the upload under the server's limit.
+async function encodePhoto(file) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+function showPartial(text) {
+  if (!S.partial) S.partial = addTurn(text, { partial: true });
+  S.partial.asked.textContent = text;
+  toEnd();
+}
+function dropPartial() { S.partial?.node.remove(); S.partial = null; }
+
+// ---------- socket ----------
+
+const server = document.querySelector('meta[name="voice-server"]').content || location.origin;
+
+function connect() {
+  clearTimeout(S.retryTimer);
+  if (S.ws && S.ws.readyState <= WebSocket.OPEN) return;
+  if (S.link !== "offline") S.link = "connecting";
+  const ws = new WebSocket(server.replace(/^http/, "ws") + "/ws");
+  ws.binaryType = "arraybuffer";
+  S.ws = ws;
+  ws.onmessage = (event) => { if (ws === S.ws) receive(event.data); };
+  ws.onclose = () => {
+    if (ws !== S.ws) return;
+    stopRecording(); stopPlayback();
+    S.thinking = S.hearing = false; S.awaiting = null;
+    S.turn?.actions.replaceChildren();  // the server has forgotten what they refer to
+    if (S.link !== "asleep") {
+      S.link = "offline";
+      S.retryTimer = setTimeout(connect, S.retry);
+      S.retry = Math.min(S.retry * 2, 15000);
+    }
+    render();
+  };
+  render();
+}
+
+function transmit(message) {
+  stayAwake();
+  if (S.link === "open") S.ws.send(JSON.stringify(message));
+  else { S.queue = [message]; if (S.link === "asleep") S.link = "connecting"; connect(); }
+}
+
+function stayAwake() {
+  clearTimeout(S.idleTimer);
+  S.idleTimer = setTimeout(() => {
+    if (S.link !== "open") return;
+    if (S.speaking || S.thinking) return stayAwake();
+    S.link = "asleep";
+    S.ws.close();
+  }, IDLE_MS);
+}
+
+function receive(data) {
+  const stale = S.awaiting !== null;
+  if (data instanceof ArrayBuffer) { if (!stale) playChunk(data); return; }
+  const msg = JSON.parse(data);
+  switch (msg.type) {
+    case "warming":
+      S.link = "warming";
+      break;
+    case "ready":
+      S.link = "open"; S.retry = 1000;
+      S.sampleRate = msg.sample_rate; S.ttsRate = msg.tts_sample_rate; S.devices = msg.devices;
+      showDevices(); stayAwake();
+      if (S.queue.length) { S.thinking = true; S.awaiting = S.queue[0].type === "image" ? "photo" : "final"; }
+      S.queue.splice(0).forEach((m) => S.ws.send(JSON.stringify(m)));
+      break;
+    case "vad":
+      S.hearing = msg.state === "speech_start";
+      if (S.hearing) stayAwake();
+      break;
+    case "partial":
+      if (!stale) showPartial(msg.text);
+      break;
+    case "final":
+      S.hearing = false; S.lang = msg.language; S.thinking = true;
+      if (S.awaiting === "final") { S.awaiting = null; S.turn.node.lang = S.lang; break; }
+      dropPartial();
+      if (!(S.turn?.first?.step && NAVIGATION.test(msg.text))) { newSubject(); S.turn = addTurn(msg.text); S.turn.node.lang = S.lang; }
+      break;
+    case "photo":
+      if (S.awaiting === "photo") S.awaiting = null;
+      if (S.turn) { const [img] = S.turn.asked.getElementsByTagName("img"); S.turn.asked.replaceChildren(...(img ? [img] : []), msg.seen ? `Seen in the photo: ${msg.seen}` : "No fault code found in this photo"); }
+      break;
+    case "reply":
+      if (stale) break;
+      S.turn ||= addTurn("");
+      if ("route" in msg) {
+        beginAnswer(S.turn, msg);
+        S.thinking = false;
+        if (S.sound) { S.audioDone = false; S.speaking = true; }  // the voice follows in a moment
+      } else addSentence(S.turn, msg.text);
+      toEnd();
+      break;
+    case "audio_start":
+      if (!stale) { S.ttsRate = msg.sample_rate; S.nextPlayAt = 0; S.audioDone = false; }
+      break;
+    case "audio_end":
+      if (!stale) { S.audioDone = true; settle(); }
+      break;
+    case "interrupt":
+      stopPlayback();
+      break;
+    case "timings":
+      if (!stale && S.turn) { finishAnswer(S.turn, msg); S.audioDone = true; settle(); }
+      break;
+    case "error":
+      S.awaiting = null; S.thinking = false;
+      problem(msg.message === "response failed" ? "The answer failed part way. Ask again." : msg.message);
+      break;
+  }
+  render();
+}
+
+// ---------- speaker ----------
+
+// Browsers only start audio from a tap or a key press, so this runs inside one.
+function openSpeaker() {
+  if (!S.playCtx) {
+    S.playCtx = new AudioContext();
+    S.outLevel = S.playCtx.createAnalyser();
+    S.outLevel.fftSize = 512;
+    S.outLevel.connect(S.playCtx.destination);
+  }
+  if (S.playCtx.state === "suspended") S.playCtx.resume();
+}
+
+function playChunk(chunk) {
+  if (!S.playCtx || !S.sound) return;
+  const pcm = new Int16Array(chunk);
+  const buffer = S.playCtx.createBuffer(1, pcm.length, S.ttsRate);
+  const channel = buffer.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i] / 32768;
+  const source = S.playCtx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(S.outLevel);
+  // Chunks arrive far faster than real time, so they are scheduled back to back on the audio
+  // clock rather than played on arrival. A small lead-in absorbs jitter without being audible.
+  const startAt = Math.max(S.playCtx.currentTime + 0.02, S.nextPlayAt);
+  source.start(startAt);
+  S.nextPlayAt = startAt + buffer.duration;
+  S.sources.push(source);
+  source.onended = () => { S.sources = S.sources.filter((s) => s !== source); settle(); };
+}
+// Between two sentences the queue can run dry for a moment; that is not the end of the reply.
+function settle() { if (S.speaking && S.audioDone && !S.sources.length) { S.speaking = false; stayAwake(); render(); } }
+
+// The server stops generating, but seconds of audio are already queued here. Only the page can
+// silence those.
+function stopPlayback() {
+  for (const source of S.sources) { source.onended = null; try { source.stop(); } catch { /* already ended */ } }
+  S.sources = []; S.nextPlayAt = 0; S.speaking = false; S.audioDone = true;
+}
+
+// ---------- microphone ----------
+
+// The worklet runs on the audio thread. It only reframes and converts: anything heavier here
+// causes dropouts, because a missed deadline is a glitch, not a delay.
 const WORKLET = `
 class PCMCapture extends AudioWorkletProcessor {
   constructor(options) {
@@ -182,15 +783,11 @@ class PCMCapture extends AudioWorkletProcessor {
   process(inputs) {
     const input = inputs[0];
     if (!input || !input[0]) return true;
-    const channel = input[0];
-    for (let i = 0; i < channel.length; i++) {
-      this.buffer[this.filled++] = channel[i];
+    for (const sample of input[0]) {
+      this.buffer[this.filled++] = sample;
       if (this.filled === this.frame) {
         const pcm = new Int16Array(this.frame);
-        for (let j = 0; j < this.frame; j++) {
-          const s = Math.max(-1, Math.min(1, this.buffer[j]));
-          pcm[j] = s * 32767;
-        }
+        for (let j = 0; j < this.frame; j++) pcm[j] = Math.max(-1, Math.min(1, this.buffer[j])) * 32767;
         this.port.postMessage(pcm.buffer, [pcm.buffer]);
         this.filled = 0;
       }
@@ -198,351 +795,91 @@ class PCMCapture extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('pcm-capture', PCMCapture);
-`;
-
-const $ = (id) => document.getElementById(id);
-const els = {
-  mic: $("mic"), ring: $("ring"), status: $("status"), log: $("log"),
-  speaking: $("speaking"), interrupt: $("interrupt"), reset: $("reset"),
-  conn: $("p-conn"), dot: $("p-dot"), asr: $("p-asr"), llm: $("p-llm"), kb: $("p-kb"),
-};
-
-const state = {
-  ws: null, micCtx: null, playCtx: null, stream: null, worklet: null, analyser: null,
-  recording: false, sampleRate: 16000, ttsRate: 22050,
-  nextPlayAt: 0, sources: [], partialEl: null, botEl: null, raf: null,
-};
-
-// ---------- transcript ----------
-
-function addRow(kind, text) {
-  const row = document.createElement("div");
-  row.className = "row " + kind;
-  const bubble = document.createElement("div");
-  bubble.className = "bubble";
-  bubble.textContent = text;
-  row.appendChild(bubble);
-  els.log.appendChild(row);
-  els.log.scrollTop = els.log.scrollHeight;
-  return row;
-}
-
-function addChip(row, text) { addSources(row, [text]); }
-
-function note(text, isError) {
-  const el = document.createElement("div");
-  el.className = "note" + (isError ? " error" : "");
-  el.textContent = text;
-  els.log.appendChild(el);
-  els.log.scrollTop = els.log.scrollHeight;
-}
-
-function showPartial(text) {
-  if (!state.partialEl) {
-    state.partialEl = addRow("user partial", "");
-    state.partialEl.querySelector(".bubble").appendChild(document.createElement("span"));
-    state.partialEl.querySelector(".bubble").appendChild(
-      Object.assign(document.createElement("span"), { className: "caret" }));
-  }
-  state.partialEl.querySelector(".bubble > span").textContent = text;
-  els.log.scrollTop = els.log.scrollHeight;
-}
-
-function clearPartial() {
-  if (state.partialEl) { state.partialEl.remove(); state.partialEl = null; }
-}
-
-function addSources(row, sources) {
-  if (!sources || !sources.length) return;
-  const wrap = document.createElement("div");
-  wrap.className = "sources";
-  for (const s of sources) {
-    const chip = document.createElement("span");
-    chip.className = "chip";
-    chip.textContent = s;
-    wrap.appendChild(chip);
-  }
-  row.querySelector(".bubble").appendChild(wrap);
-}
-
-function addLinks(row, links) {
-  const wrap = document.createElement("div");
-  wrap.className = "sources";
-  for (const { label, url } of links) {
-    if (!url.startsWith("https://")) continue;
-    const link = document.createElement("a");
-    link.className = "chip";
-    link.href = url;
-    link.target = "_blank";
-    link.rel = "noopener";
-    link.textContent = label;
-    wrap.appendChild(link);
-  }
-  row.querySelector(".bubble").appendChild(wrap);
-}
-
-// ---------- playback ----------
-
-function playChunk(arrayBuffer) {
-  const pcm = new Int16Array(arrayBuffer);
-  const buffer = state.playCtx.createBuffer(1, pcm.length, state.ttsRate);
-  const channel = buffer.getChannelData(0);
-  for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i] / 32768;
-
-  const source = state.playCtx.createBufferSource();
-  source.buffer = buffer;
-  source.connect(state.playCtx.destination);
-
-  // Chunks arrive far faster than real time, so they are scheduled back to back on
-  // the audio clock rather than played on arrival. A small lead-in absorbs jitter
-  // without being audible as delay.
-  const now = state.playCtx.currentTime;
-  const startAt = Math.max(now + 0.02, state.nextPlayAt);
-  source.start(startAt);
-  state.nextPlayAt = startAt + buffer.duration;
-
-  state.sources.push(source);
-  source.onended = () => {
-    state.sources = state.sources.filter((s) => s !== source);
-    if (!state.sources.length) els.speaking.classList.remove("on");
-  };
-  els.speaking.classList.add("on");
-}
-
-function stopPlayback() {
-  // Barge-in: the server stops generating, but seconds of audio are already queued
-  // here. Only the client can silence those.
-  for (const source of state.sources) { try { source.stop(); } catch (e) { /* already ended */ } }
-  state.sources = [];
-  state.nextPlayAt = 0;
-  els.speaking.classList.remove("on");
-}
-
-// ---------- socket ----------
-
-function connect() {
-  const proto = location.protocol === "https:" ? "wss" : "ws";
-  const ws = new WebSocket(`${proto}://${location.host}/ws`);
-  ws.binaryType = "arraybuffer";
-  state.ws = ws;
-
-  ws.onopen = () => {
-    els.conn.textContent = "connected";
-    els.dot.className = "dot live";
-  };
-  ws.onclose = () => {
-    els.conn.textContent = "disconnected";
-    els.dot.className = "dot";
-    stopRecording();
-  };
-  ws.onerror = () => {
-    els.conn.textContent = "error";
-    els.dot.className = "dot err";
-  };
-
-  ws.onmessage = (event) => {
-    if (event.data instanceof ArrayBuffer) { playChunk(event.data); return; }
-    const msg = JSON.parse(event.data);
-    switch (msg.type) {
-      case "ready":
-        state.sampleRate = msg.sample_rate;
-        state.ttsRate = msg.tts_sample_rate;
-        els.asr.textContent = msg.asr_model;
-        els.llm.textContent = msg.llm_backend;
-        break;
-      case "vad":
-        els.ring.classList.toggle("active", msg.state === "speech_start");
-        els.status.textContent = msg.state === "speech_start" ? "listening..." : "thinking...";
-        break;
-      case "partial":
-        showPartial(msg.text);
-        break;
-      case "final":
-        clearPartial();
-        addChip(addRow("user", msg.text), msg.confident ? msg.language : msg.language + " / unclear");
-        state.botEl = null;
-        break;
-      case "photo":
-        addRow("user", msg.seen ? "Photo: " + msg.seen : "Photo: nothing readable");
-        state.botEl = null;
-        break;
-      case "reply":
-        // One reply message per sentence; append to the same bubble so a
-        // multi-sentence answer reads as one turn.
-        if (!state.botEl) state.botEl = addRow("bot", msg.text);
-        // Append before any source chips; assigning textContent would delete them.
-        else state.botEl.querySelector(".bubble").firstChild.data += " " + msg.text;
-        if (msg.links && msg.links.length) addLinks(state.botEl, msg.links);
-        else if (msg.sources) addSources(state.botEl, msg.sources);
-        break;
-      case "audio_start":
-        state.ttsRate = msg.sample_rate;
-        state.nextPlayAt = 0;
-        break;
-      case "audio_end":
-        els.status.textContent = state.recording ? "listening" : "idle";
-        break;
-      case "interrupt":
-        stopPlayback();
-        note("interrupted");
-        state.botEl = null;
-        break;
-      case "timings":
-        setMetrics(msg);
-        break;
-      case "error":
-        note(msg.message || "server error", true);
-        break;
-    }
-  };
-}
-
-function setMetrics(t) {
-  const ms = (v) => (v === undefined ? "-" : Math.round(v) + " ms");
-  $("m-asr").textContent = ms(t.asr);
-  $("m-ret").textContent = ms(t.retrieval);
-  $("m-llm").textContent = ms(t.llm);
-  $("m-tts").textContent = ms(t.tts_first_chunk);
-  $("m-e2e").textContent = ms(t.end_to_end_first_audio);
-}
-
-function send(obj) {
-  if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify(obj));
-}
-
-// ---------- microphone ----------
+registerProcessor("pcm-capture", PCMCapture);`;
 
 async function startRecording() {
-  state.stream = await navigator.mediaDevices.getUserMedia({
+  if (!navigator.mediaDevices) throw new DOMException("", "NotSecure");
+  S.stream = await navigator.mediaDevices.getUserMedia({
     audio: {
-      // Echo cancellation is load-bearing, not a nicety: without it the mic hears
-      // the assistant through the speakers, the VAD fires, and the assistant
-      // interrupts itself in a loop. Headphones are the other fix.
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-      channelCount: 1,
+      // Echo cancellation is load-bearing: without it the mic hears the assistant through the
+      // speakers, the VAD fires, and the assistant interrupts itself in a loop. Headphones are
+      // the other fix.
+      echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1,
     },
   });
-
-  // Asking the context for 16 kHz makes the browser do the resampling in native
-  // code; doing it in JS would be both slower and worse.
-  state.micCtx = new AudioContext({ sampleRate: state.sampleRate });
-  const blob = new Blob([WORKLET], { type: "application/javascript" });
-  await state.micCtx.audioWorklet.addModule(URL.createObjectURL(blob));
-
-  const source = state.micCtx.createMediaStreamSource(state.stream);
-  state.worklet = new AudioWorkletNode(state.micCtx, "pcm-capture", {
-    numberOfInputs: 1, numberOfOutputs: 0,
-    processorOptions: { frameSamples: Math.round(state.sampleRate * 0.032) },
+  // Asking the context for 16 kHz makes the browser resample in native code.
+  S.micCtx = new AudioContext({ sampleRate: S.sampleRate });
+  await S.micCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
+  const source = S.micCtx.createMediaStreamSource(S.stream);
+  const worklet = new AudioWorkletNode(S.micCtx, "pcm-capture", {
+    numberOfInputs: 1, numberOfOutputs: 0, processorOptions: { frameSamples: Math.round(S.sampleRate * 0.032) },
   });
-  state.worklet.port.onmessage = (e) => {
-    if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(e.data);
-  };
-
-  state.analyser = state.micCtx.createAnalyser();
-  state.analyser.fftSize = 512;
-  source.connect(state.analyser);
-  source.connect(state.worklet);
-
-  state.playCtx = state.playCtx || new AudioContext();
-  if (state.playCtx.state === "suspended") await state.playCtx.resume();
-
-  state.recording = true;
-  els.mic.textContent = "Stop";
-  els.mic.classList.add("recording");
-  els.status.textContent = "listening";
-  els.interrupt.disabled = false;
-  els.reset.disabled = false;
-  meter();
-}
-
-function meter() {
-  const data = new Uint8Array(state.analyser.frequencyBinCount);
-  const tick = () => {
-    if (!state.recording) return;
-    state.analyser.getByteTimeDomainData(data);
-    let peak = 0;
-    for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i] - 128));
-    els.ring.style.transform = `scale(${1 + Math.min(peak / 128, 1) * 0.35})`;
-    state.raf = requestAnimationFrame(tick);
-  };
-  tick();
+  worklet.port.onmessage = (e) => { if (S.link === "open") S.ws.send(e.data); };
+  S.micLevel = S.micCtx.createAnalyser();
+  S.micLevel.fftSize = 512;
+  source.connect(S.micLevel);
+  source.connect(worklet);
+  S.recording = true;
 }
 
 function stopRecording() {
-  state.recording = false;
-  if (state.raf) cancelAnimationFrame(state.raf);
-  if (state.stream) state.stream.getTracks().forEach((t) => t.stop());
-  if (state.micCtx) state.micCtx.close();
-  state.stream = state.micCtx = state.worklet = state.analyser = null;
-  els.ring.style.transform = "scale(1)";
-  els.ring.classList.remove("active");
-  els.mic.textContent = "Start";
-  els.mic.classList.remove("recording");
-  els.status.textContent = "Click to start talking";
-  els.interrupt.disabled = true;
-  els.reset.disabled = true;
+  S.recording = S.hearing = false;
+  S.stream?.getTracks().forEach((track) => track.stop());
+  S.micCtx?.close();
+  S.stream = S.micCtx = S.micLevel = null;
 }
 
-els.mic.onclick = async () => {
-  if (state.recording) { send({ type: "flush" }); stopRecording(); return; }
-  try {
-    if (!state.ws || state.ws.readyState !== WebSocket.OPEN) connect();
-    await startRecording();
-  } catch (err) {
-    note("microphone unavailable: " + err.message, true);
-  }
+const MIC_TROUBLE = {
+  NotAllowedError: ["Microphone blocked", "Allow it in the address bar, or type instead"],
+  NotFoundError: ["No microphone found", "Plug one in, or type instead"],
+  NotSecure: ["Microphone needs https", "Open the https address, or type instead"],
 };
 
-// ---------- photo ----------
-
-// Scaled down here: a phone photo is several megabytes and the text stays readable at
-// 1600 px, which also keeps the upload under the server's limit.
-async function encodePhoto(file) {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
-}
-
-$("photo").onclick = () => $("photo-file").click();
-$("photo-file").onchange = async (event) => {
-  const file = event.target.files[0];
-  event.target.value = "";  // so choosing the same file again still fires
-  if (!file) return;
-  if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
-    note("not connected", true);
-    return;
-  }
-  // The reply is audio, and a browser only starts audio from a user action like this one.
-  state.playCtx = state.playCtx || new AudioContext();
-  try {
-    send({ type: "image", data: await encodePhoto(file) });
-  } catch (err) {
-    note("could not read that image", true);
-  }
-};
-
-els.interrupt.onclick = () => { stopPlayback(); send({ type: "reset" }); };
-els.reset.onclick = () => {
+function hush() {
   stopPlayback();
-  send({ type: "reset" });
-  els.log.innerHTML = "";
-  state.partialEl = state.botEl = null;
+  if (S.link === "open") S.ws.send('{"type":"hush"}');
+  if (S.turn) finishAnswer(S.turn);
+  render();
+}
+
+$("talk").onclick = async () => {
+  openSpeaker();
+  if (S.speaking) return hush();
+  if (S.recording) { if (S.link === "open") S.ws.send('{"type":"flush"}'); stopRecording(); return render(); }
+  S.trouble = null;
+  if (S.link !== "open") { if (S.link === "asleep") S.link = "connecting"; connect(); }
+  try { await startRecording(); stayAwake(); }
+  catch (error) { stopRecording(); S.trouble = MIC_TROUBLE[error.name] || ["Microphone problem", "Type your question instead"]; }
+  render();
 };
+$("photo").onclick = () => $("photo-file").click();
+$("photo-file").onchange = (event) => {
+  const [file] = event.target.files;
+  event.target.value = "";  // so choosing the same file again still fires
+  if (file) sendPhoto(file);
+};
+$("sound").onclick = () => {
+  S.sound = !S.sound;
+  if (!S.sound) { stopPlayback(); render(); }
+  $("sound").setAttribute("aria-pressed", S.sound);
+  $("sound-label").textContent = S.sound ? "Sound on" : "Sound off";
+  $("sound-icon").setAttribute("d", S.sound ? "M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" : "M16 9.500l5 5M21 9.500l-5 5");
+};
+$("reset").onclick = () => {
+  stopPlayback();
+  if (S.link === "open") S.ws.send('{"type":"reset"}');
+  Object.assign(S, { turn: null, partial: null, codes: [], detail: "", lang: "", thinking: false, awaiting: null, queue: [], trouble: null });
+  showIntro(); render();
+};
+$("ask").onsubmit = (event) => {
+  event.preventDefault();
+  ask($("question").value);
+  $("question").value = "";
+  if (matchMedia("(pointer: coarse)").matches) $("question").blur();  // put the keyboard away
+};
+addEventListener("keydown", (event) => { if (event.key === "Escape" && S.speaking) hush(); });
 
-// Fetch the KB size for the header pill; also a cheap check that the API is up.
-fetch("/health").then((r) => r.json()).then((h) => {
-  els.kb.textContent = h.kb_chunks + " chunks";
-  els.asr.textContent = h.asr_model;
-  els.llm.textContent = h.llm_backend;
-}).catch(() => { els.kb.textContent = "unavailable"; });
-
+showIntro();
 connect();
 </script>
 </body>

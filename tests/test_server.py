@@ -20,7 +20,7 @@ from app import server
 from app.audio import float32_to_pcm16
 from app.config import settings
 
-from .conftest import requires_piper
+from .conftest import requires_piper, wait_until_ready
 
 
 @pytest.fixture(scope="module")
@@ -28,6 +28,7 @@ def client(assistant):
     server.get_assistant.cache_clear()
     server.get_assistant = lambda: assistant  # type: ignore[assignment]
     with TestClient(server.app) as test_client:
+        wait_until_ready(test_client)
         yield test_client
 
 

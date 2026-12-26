@@ -133,6 +133,17 @@ class Settings(BaseSettings):
     sarvam_tts_model: str = "bulbul:v3"
     sarvam_speaker: str = "shubh"
 
+    # --- Public demo -----------------------------------------------------------
+    # Sarvam does all the speech, English included, and no local speech model is loaded or
+    # needed in the image. Set for the Cloud Run demo; see docs/deploy.md.
+    hosted_only: bool = False
+    questions_per_visitor: int = 0  # a day; 0: no limit
+    questions_per_day: int = 0
+    question_counts_path: Path = DATA_DIR / "question-counts.json"
+    # Close a connection after this long without a question. An open socket keeps a
+    # pay-per-use server running. The page itself disconnects after three minutes. 0: never.
+    idle_close_s: int = 0
+
     # --- TTS -----------------------------------------------------------------
     tts_engine: str = "auto"  # auto | piper | sarvam | null
     piper_voice: str = "en_US-lessac-medium"
@@ -145,6 +156,8 @@ class Settings(BaseSettings):
     # --- Paths ---------------------------------------------------------------
     models_dir: Path = MODELS_DIR
     kb_dir: Path = DATA_DIR / "kb"
+    # Where to keep the manuals' embeddings between starts; None embeds them every time.
+    kb_vectors_path: Path | None = None
     samples_dir: Path = DATA_DIR / "samples"
 
     @property

@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 
 from .config import settings
-from .language import LANGUAGES, detect_text_language
+from .language import LANGUAGES, detect_text_language, phrase
 
 log = logging.getLogger(__name__)
 
@@ -125,9 +125,13 @@ class NullEngine:
 
 
 class SarvamEngine:
-    """Sarvam Bulbul for one language, falling back to the local voice on any failure."""
+    """Sarvam Bulbul for one language, falling back to the local voice on any failure.
+
+    In the hosted-only demo there is no local voice, so a failure is silent: the page still
+    shows the words."""
 
     name = "sarvam"
+    streams = True  # the first sound does not wait for the end of the text
 
     def __init__(self, language: str, client=None):
         from .sarvam import TTS_SAMPLE_RATE, SarvamClient
@@ -141,15 +145,33 @@ class SarvamEngine:
         try:
             return self._client.synthesize(text, self.language)
         except Exception as exc:
-            log.warning("Sarvam TTS failed (%s); using the local voice.", type(exc).__name__)
-            self._local = self._local or _build_engine("auto", self.language)
-            return self._local.synthesize(text)
+            return self._without_sarvam(text, exc)
+
+    def _without_sarvam(self, text: str, exc: Exception) -> np.ndarray:
+        if settings.hosted_only:
+            log.warning("Sarvam TTS failed (%s); this sentence is not spoken.", type(exc).__name__)
+            return np.zeros(0, dtype=np.int16)
+        log.warning("Sarvam TTS failed (%s); using the local voice.", type(exc).__name__)
+        self._local = self._local or _build_engine("auto", self.language)
+        return self._local.synthesize(text)
 
     def stream(self, text: str, frame_ms: int | None = None) -> Iterator[AudioFrame]:
-        frame_bytes = _frame_bytes(frame_ms or settings.tts_chunk_ms, self.sample_rate)
-        pcm = self.synthesize(text).tobytes()
-        for i in range(0, len(pcm), frame_bytes):
-            yield AudioFrame(pcm[i : i + frame_bytes], self.sample_rate)
+        size = _frame_bytes(frame_ms or settings.tts_chunk_ms, self.sample_rate)
+        buffer, spoken = b"", False
+        try:
+            for data in self._client.stream(text, self.language):
+                buffer += data
+                while len(buffer) >= size:
+                    yield AudioFrame(buffer[:size], self.sample_rate)
+                    buffer, spoken = buffer[size:], True
+        except Exception as exc:
+            if spoken:  # starting the sentence again in another voice would be worse
+                log.warning("Sarvam TTS stopped part way (%s).", type(exc).__name__)
+            else:
+                buffer = self._without_sarvam(text, exc).tobytes()
+        buffer = buffer[: len(buffer) // 2 * 2]
+        for i in range(0, len(buffer), size):
+            yield AudioFrame(buffer[i : i + size], self.sample_rate)
 
 
 class TTS:
@@ -165,6 +187,8 @@ class TTS:
         self.engine = _build_engine(self._engine_name, "en")
         self.sample_rate = self.engine.sample_rate
         self._engines = {"en": self.engine}
+        # "Checking the manual", ready to play without waiting for any voice.
+        self.checking: dict[str, list[AudioFrame]] = {}
 
     def engine_for(self, text: str):
         language = detect_text_language(text)
@@ -182,7 +206,8 @@ class TTS:
 
     def stream(self, text: str, frame_ms: int | None = None) -> Iterator[AudioFrame]:
         engine = self.engine_for(text)
-        for piece in opening_clause(text):
+        pieces = [text] if getattr(engine, "streams", False) else opening_clause(text)
+        for piece in pieces:
             yield from engine.stream(piece, frame_ms=frame_ms)
 
     def to_wav(self, text: str, path: str | Path) -> Path:
@@ -201,7 +226,10 @@ class TTS:
 
         start = time.perf_counter()
         for language in settings.languages:
-            self.synthesize(WARMUP_TEXT[language])
+            if language in CHECKING_LANGUAGES:
+                self.checking[language] = list(self.stream(phrase("checking", language)))
+            else:
+                self.synthesize(WARMUP_TEXT[language])
         elapsed = time.perf_counter() - start
         log.info("TTS warmup (%s) took %.2fs", self.engine.name, elapsed)
         return elapsed
@@ -223,11 +251,13 @@ def opening_clause(text: str) -> list[str]:
 
 
 WARMUP_TEXT = {"en": "Ready.", "hi": "तैयार।", "ta": "தயார்."}
+# English answers start soon enough that the line would only delay them.
+CHECKING_LANGUAGES = ("hi", "ta")
 
 
 def _build_engine(name: str, language: str = "en"):
     path = settings.piper_path(language)
-    if name == "sarvam" and language == "en":
+    if name == "sarvam" and language == "en" and not settings.hosted_only:
         name = "auto"  # the local English voice is good, and starts sooner
     if name == "sarvam":
         try:

@@ -52,6 +52,12 @@ PHRASES = {
         "hi": "अभी जवाब देने वाली सेवा से संपर्क नहीं हो पाया। कृपया थोड़ी देर में फिर पूछिए।",
         "ta": "பதில் சேவையைத் தொடர்புகொள்ள முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் கேளுங்கள்.",
     },
+    # Said at once while a hosted model is still working on the answer.
+    "checking": {
+        "en": "Checking the manual.",
+        "hi": "मैनुअल देख रहा हूँ।",
+        "ta": "கையேட்டைப் பார்க்கிறேன்.",
+    },
     "clarify": {
         "en": "{code} exists on more than one device. Is it the {names}?",
         "hi": "{code} एक से ज़्यादा डिवाइस पर आता है। आपका डिवाइस कौन सा है, {names}?",

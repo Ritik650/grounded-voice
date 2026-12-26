@@ -1,0 +1,17 @@
+.env
+.env.*
+.git
+.venv
+.pytest_cache
+.ruff_cache
+__pycache__/
+models/
+data/eval/
+data/photos/
+data/tmp/
+data/samples/
+data/tickets.jsonl
+data/question-counts.json
+docs/
+eval/
+tests/

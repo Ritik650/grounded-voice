@@ -91,3 +91,38 @@ jobs:
           docker logs va
           docker rm -f va
           exit 1
+
+  hosted-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the demo image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.hosted
+          push: false
+          load: true
+          tags: demo:ci
+          cache-from: type=gha,scope=hosted
+          cache-to: type=gha,mode=max,scope=hosted
+
+      # Placeholder keys: nothing here calls Gemini or Sarvam. The page must be up before
+      # the models are, and /health must turn healthy once they are loaded.
+      - name: Smoke test
+        run: |
+          docker run -d --name demo -p 8080:8080 -e GEMINI_API_KEY=x -e SARVAM_API_KEY=x demo:ci
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/ > /dev/null 2>&1; then page=${page:-$i}; fi
+            if curl -fsS http://localhost:8080/health > /dev/null 2>&1; then
+              echo "page after ${page}s, healthy after ${i}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs demo
+          exit 1

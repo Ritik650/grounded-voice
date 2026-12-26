@@ -106,6 +106,10 @@ class Plan:
     # The answer composed from the manual's own fields, for when a language model that was
     # to write this one fails or strays from the text.
     draft: str | None = None
+    # What a screen can show beside the words.
+    cited: list[str] = field(default_factory=list)  # ids of the sections the links point to
+    step: tuple[int, int] | None = None  # position and total, while guiding
+    options: list[str] = field(default_factory=list)  # answers to "which device is it?"
 
     def accepts(self, sentence: str) -> bool:
         """May this sentence, written by a language model, be spoken?
@@ -158,6 +162,8 @@ class TurnState(TypedDict, total=False):
     sources: list[str]
     used: list[str]
     links: list[dict[str, str]]
+    step: tuple[int, int]
+    options: list[str]
     backend: str
 
 
@@ -221,6 +227,9 @@ class Agent:
             draft, reply = reply[0][0], None
             texts = [draft, *(self.graph.issues[i].text for i in used)]
             context = "\n\n".join(f"[{n}] (manual) {t}" for n, t in enumerate(texts, 1))
+        # A composed answer cites the sections it used. A generated one may draw on any
+        # passage it was shown, so it cites the best match only.
+        cited = used if reply or state["route"] == "lookup" else used[:1]
         return Plan(
             route=state["route"],
             # A follow-up is generated from its rewritten form. Other languages keep the
@@ -233,13 +242,10 @@ class Agent:
             draft=draft,
             sources=state.get("sources") or sorted({c.source for c in chunks}),
             issues=used,
-            # A composed answer cites the sections it used. A generated one may draw on any
-            # passage it was shown, so it cites the best match only.
-            links=state.get("links")
-            or [
-                self.graph.issues[i].link()
-                for i in (used if reply or state["route"] == "lookup" else used[:1])
-            ],
+            links=state.get("links") or [self.graph.issues[i].link() for i in cited],
+            cited=cited,
+            step=state.get("step"),
+            options=state.get("options", []),
         )
 
     # -- nodes ----------------------------------------------------------------
@@ -319,6 +325,7 @@ class Agent:
             "sources": [issue.source],
             "used": [issue.id],
             "links": [issue.link(session.step)],
+            "step": (session.step + 1, len(issue.steps)),
         }
 
     def _ticket(self, s: TurnState) -> TurnState:
@@ -339,9 +346,11 @@ class Agent:
         s["session"].pending = s["english"]
         language = s["language"]
         categories = sorted({self.graph.category_of(i) for i in s["mentions"].issues})
-        names = OR[language].join(device_name(c, language) for c in categories)
-        text = phrase("clarify", language).format(code=s["mentions"].issues[0].code, names=names)
-        return {"text": text, "localized": True}
+        options = [device_name(c, language) for c in categories]
+        text = phrase("clarify", language).format(
+            code=s["mentions"].issues[0].code, names=OR[language].join(options)
+        )
+        return {"text": text, "localized": True, "options": options}
 
     def _lookup(self, s: TurnState) -> TurnState:
         text, m = s["english"].lower(), s["mentions"]

@@ -95,7 +95,11 @@ def _ocr_engine():
 def _ocr(image) -> str:
     import numpy as np
 
-    lines, _ = _ocr_engine()(np.asarray(image)[:, :, ::-1])
+    try:
+        engine = _ocr_engine()
+    except ImportError:  # the hosted-only image leaves it out
+        return ""
+    lines, _ = engine(np.asarray(image)[:, :, ::-1])
     return " ".join(text for _, text, score in lines or [] if float(score) > 0.5)
 
 

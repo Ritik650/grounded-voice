@@ -188,3 +188,48 @@ def test_spoken_question_is_answered_in_its_own_language(asr, tts, language, tex
     heard = asr.transcribe(resample(speech, tts.sample_rate, 16_000))
     assert heard.language == language
     assert detect_text_language(heard.text) == language
+
+
+def test_sarvam_speech_is_passed_on_as_it_arrives(monkeypatch):
+    import httpx
+
+    def handler(request):
+        body = json.loads(request.content)
+        assert request.url.path == "/text-to-speech/stream"
+        assert body["output_audio_codec"] == "linear16" and body["language_code"] == "hi-IN"
+        return httpx.Response(200, content=b"\1\0" * 10_000 + b"\1")  # ends mid-sample
+
+    engine = SarvamEngine("hi", client=_sarvam(monkeypatch, handler))
+    frames = list(engine.stream("तैयार", frame_ms=200))
+    assert len(frames) == 3 and all(len(f.pcm) % 2 == 0 for f in frames)
+    assert sum(len(f.pcm) for f in frames) == 20_000
+
+
+def test_a_failed_stream_uses_the_local_voice_or_stays_silent_when_there_is_none(monkeypatch):
+    import httpx
+
+    engine = SarvamEngine("hi", client=_sarvam(monkeypatch, lambda _: httpx.Response(500)))
+    engine._local = TTS(engine="null").engine
+    assert list(engine.stream("तैयार"))
+    monkeypatch.setattr(settings, "hosted_only", True)
+    assert list(engine.stream("तैयार")) == []
+
+
+def test_hosted_only_loads_no_local_speech_model(monkeypatch):
+    import httpx
+
+    from app import asr as asr_module
+    from app import tts as tts_module
+
+    def never(*args, **kwargs):
+        raise AssertionError("a local speech model was loaded")
+
+    monkeypatch.setattr(asr_module, "ASR", never)
+    monkeypatch.setattr(tts_module, "PiperEngine", never)
+    monkeypatch.setattr(settings, "sarvam_api_key", "test-key")
+    monkeypatch.setattr(settings, "hosted_only", True)
+    asr = asr_module.build_asr()
+    assert TTS(engine="sarvam").engine.name == "sarvam"
+    asr.client = _sarvam(monkeypatch, lambda _: httpx.Response(500))
+    heard = asr.transcribe_final(np.zeros(16_000, np.float32))
+    assert heard and not heard.confident, "a failure must lead to asking again, not to silence"

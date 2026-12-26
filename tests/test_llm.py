@@ -231,3 +231,53 @@ def test_unknown_backend_is_rejected():
         assert "nonexistent" in str(exc)
     else:
         raise AssertionError("expected ValueError")
+
+
+def test_listed_facts_are_found_in_other_word_forms_but_not_across_sentences():
+    from eval.llm_ablation import states
+
+    assert states("outdoor unit", "A communication error between the indoor and outdoor units.")
+    assert states("10 percent", "It must stay within ten percent of the rated value.")
+    assert states("heat", "That is F04, heating takes too long.")
+    assert states("F04", "The codes are F04 and F20.") and not states("F04", "The code is F20.")
+    assert not states("water level sensor", "Check the water level. Then replace the sensor.")
+    assert not states("drain pump", "Replace the water inlet valve.")
+
+
+def test_a_fault_counts_as_named_by_its_code_or_title_however_it_is_spelled():
+    from eval.llm_ablation import states
+
+    assert states("F04", "It is F zero four.") and states("F26", "See F twenty-six.")
+    assert states("E6", "Fault E 6 ends there.") and not states("F04", "It is F zero five.")
+    titles = {"E3": "High pressure protection"}
+    assert states("E3", "The high pressure protection error.", titles)
+    assert not states("E3", "The pressure is high.", titles)
+    assert states("outdoor main PCB", "Replace the outdoor main printed circuit board.")
+
+
+def test_the_same_wording_gets_the_same_synonym_verdict_for_every_method():
+    from eval.llm_ablation import accept_synonyms
+
+    def result(reply):
+        return {
+            "id": "q",
+            "reply": reply,
+            "agrees": True,
+            "correct": False,
+            "missing": ["foam"],
+            "synonyms": [],
+        }
+
+    asked = []
+
+    def judge(prompt, as_json):
+        asked.append(prompt)
+        return '{"stating": [2]}'  # replies are listed in alphabetical order
+
+    methods = {
+        "dense": [result("Too many suds.")],
+        "hybrid": [result("Too many suds."), result("Long drain.")],
+    }
+    accept_synonyms([{"id": "q", "question": "What is F18?"}], methods, judge)
+    assert len(asked) == 1
+    assert [r["correct"] for r in methods["dense"] + methods["hybrid"]] == [True, True, False]

@@ -4,7 +4,29 @@
 
 # Real-Time Voice Assistant for Field Technicians
 
-Ask about a fault code out loud, in English, Hindi or Tamil, and hear an answer taken from the service manual. It walks you through a repair step by step, looks up parts, files service tickets, and reads codes from a photo.
+<!-- live-link -->
+
+![A question about error E7 answered with the manual page, then the repair steps, then the same question in Hindi](docs/media/demo.gif)
+
+Ask about a fault code out loud, in English, Hindi or Tamil, and hear an answer taken from the service manual. It walks you through a repair step by step, looks up parts, files service tickets, and reads codes from a photo. You can also type, and you can interrupt it.
+
+| Result | | Measured on |
+|---|---|---|
+| Correct answers, agent | **93%** | 73 answerable questions in three languages |
+| Correct answers, plain hybrid search | 89% | the same questions |
+| Questions outside the manuals refused | 26 of 26 | the same run |
+| Hindi: you stop talking, then first sound / the answer | 1.1 s / 2.7 s | 20 spoken questions, hosted speech |
+| Tamil: the same | 1.2 s / 2.9 s | 20 spoken questions, hosted speech |
+| English: to the answer | 1.4 s offline, 2.7 s with Gemini | 20 spoken questions |
+| Word error rate, English / Hindi / Tamil | 4.6% / 7.4% / 24.4% | FLEURS, 100 clips each, hosted speech |
+
+These are medians. The author wrote the questions and has seen the test results, so expect lower scores on someone else's questions. Details and older numbers are under [Measured results](#measured-results).
+
+| | |
+|---|---|
+| ![Start page with example questions](docs/media/start.png) | ![Repair steps with a power-off warning](docs/media/steps.png) |
+| ![An answer in Hindi](docs/media/hindi.png) | ![An answer in Tamil](docs/media/tamil.png) |
+| ![Three codes that share a part, in dark mode](docs/media/dark.png) | <img src="docs/media/phone.png" alt="The page on a phone" width="260"> |
 
 English runs offline on a CPU with no API key. Hindi and Tamil need two hosted services to be usable: Sarvam for speech and Gemini to word the answer. Without them the assistant shows the manual's English text instead of translating repair steps.
 
@@ -83,34 +105,39 @@ On either model the error rate on FLEURS is about 2.5 times higher. Recognition 
 
 ### Response time, 20 spoken questions per language
 
-Median and range in milliseconds, all measured on the same laptop on the same night. "After you stop" counts from the last word spoken. "After the endpoint" counts from the server deciding you have finished, about 600 ms later; it is the figure older versions of this page quoted. Both are given because this version starts work during that pause, which flatters the second.
+Median and range in milliseconds, counted from the last word spoken. "First sound" is any audio. In Hindi and Tamil that is usually a short "checking the manual" line, kept ready in memory. "The answer" is when the answer itself is heard.
 
-| | After the endpoint | After you stop |
+| 26 December 2026, Sarvam + Gemini | First sound | The answer | Before: first sound and answer |
+|---|---|---|---|
+| **Hindi** | **1092** (934-1637) | **2687** (2085-18991) | 3950 (2453-5441) |
+| **Tamil** | **1184** (948-1559) | **2922** (2323-12748) | 3980 (2434-54524) |
+| English, Gemini | 2712 (1793-4090) | the same | 2006 (1391-2352) |
+
+- **Hindi and Tamil answers come 1.1-1.3 s sooner** because Sarvam's speech is now played as it arrives. Its first audio takes 0.27 s instead of 1.24 s (medians of 9 requests).
+- **English with Gemini was slower than before.** Gemini's own first sentence took 1310 ms against 725 ms in the earlier run. English speech is local and did not change.
+- **The slowest turns are Gemini timeouts,** which hit 4 calls in 60 turns. Each call is cut off after 10 s and the manual's own text is used. The 19 s Hindi turn had a slow translation and then a timeout.
+- An earlier run the same day was thrown away: Gemini took up to 30 s to answer a one-word prompt, and 10 turns timed out.
+
+Where the time goes, medians in ms:
+
+| Stage | Hindi | Tamil | English, Gemini |
+|---|---|---|---|
+| Speech recognition | 493 | 522 | 433 |
+| Finding the answer (Hindi and Tamil: with a Gemini translation when there is no fault code) | 554 | 793 | 24 |
+| Gemini, first sentence | 860 | 701 | 1310 |
+
+**Offline, from the earlier run.** This path has not changed since.
+
+| | After you stop | After the endpoint |
 |---|---|---|
-| `main`, English (offline) | 2354 (1835-3028) | 2950 (2429-3620) |
-| **English, offline** | **784** (205-1715) | **1366** (789-2296) |
-| Hindi, offline (English text after a short notice) | 3322 (2825-5413) | 3929 (3427-5993) |
-| Tamil, offline (English text after a short notice) | 3275 (2844-3691) | 3870 (3465-4286) |
-| English, Gemini | 1406 (811-1771) | 2006 (1391-2352) |
-| Hindi, Sarvam + Gemini | 3364 (1854-4840) | 3950 (2453-5441) |
-| Tamil, Sarvam + Gemini | 3384 (1833-53914) | 3980 (2434-54524) |
+| English, first version | 2950 (2429-3620) | 2354 (1835-3028) |
+| **English** | **1366** (789-2296) | **784** (205-1715) |
+| Hindi (English text after a short notice) | 3929 (3427-5993) | 3322 (2825-5413) |
+| Tamil (English text after a short notice) | 3870 (3465-4286) | 3275 (2844-3691) |
 
-`main` was quoted at 981 ms, from 6 questions. That does not reproduce here: with 20 questions of its own knowledge base it takes 2354 ms, so compare against that row.
+"After the endpoint" counts from the server deciding you have finished, about 600 ms after you stop. Older versions of this page quoted it. On that clock the new figures are 494 / 2100 ms for Hindi (first sound / answer), 566 / 2322 ms for Tamil and 2118 ms for English.
 
-Where the time goes, medians in ms, first audio only:
-
-| Stage | `main` English | English offline | Hindi offline | Tamil offline | English Gemini | Hindi hosted | Tamil hosted |
-|---|---|---|---|---|---|---|---|
-| Speech recognition | 1042 | 476 | 3044 | 2950 | 415 | 657 | 687 |
-| ...of which after the endpoint | 1042 | 392 | 2892 | 2858 | 303 | 581 | 612 |
-| Finding the answer | 29 | 30 | 29 | 31 | 27 | 724 | 746 |
-| Gemini, first sentence | - | - | - | - | 725 | 806 | 796 |
-
-The rest is speech synthesis. What made English faster: decoding starts during the closing pause, `base.en` encodes a 20 s window instead of 30 s, and Piper runs on fewer threads.
-
-- **The 54 s Tamil turn** was one Gemini call that stalled. Calls are now cut off after 10 s and the manual's own text is used.
-- For Hindi and Tamil, "finding the answer" includes a Gemini translation of the question when it contains no fault code.
-- The hosted rows used `gemini-3.1-flash-lite`. The default `gemini-3.5-flash-lite` was slower that night: 3404 ms (816-5466) for English. It then ran out of its 500 free requests a day, so its Hindi and Tamil figures were discarded.
+What made English faster than the first version: decoding starts during the closing pause, `base.en` encodes a 20 s window instead of 30 s, and Piper runs on fewer threads. The hosted rows use `gemini-3.1-flash-lite`.
 
 Reproduce: `python -m eval.live_latency`
 
@@ -146,30 +173,36 @@ Each method finds passages; `gemini-3.5-flash-lite` words the answer from them; 
 
 | Method | Correct, all 73 answerable | Single | Multi-hop | Hindi | Tamil | Faithful | Out-of-KB refused | Wrongly refused |
 |---|---|---|---|---|---|---|---|---|
-| Dense | 51% | 56% | 20% | 71% | 64% | 96.3% | 100% | 33% |
-| BM25 | 38% | 68% | 15% | 29% | 29% | 96.8% | 100% | 49% |
-| Hybrid | 58% | **68%** | 20% | 79% | 71% | 92.7% | 100% | 25% |
-| Graph only | 27% | 20% | 35% | 29% | 29% | 98.2% | 100% | 62% |
-| **Agentic** | **85%** | 64% | **100%** | **93%** | **93%** | **98.4%** | 100% (25 of 25) | **1%** |
-| Agentic, before the fixes below | 79% | 64% | 80% | 93% | 93% | 96.9% | 96% | 7% |
+| Dense | 79% | 80% | 70% | 93% | 79% | 98.3% | 100% | 11% |
+| BM25 | 62% | 80% | 85% | 29% | 29% | 98.5% | 100% | 32% |
+| Hybrid | 89% | 84% | 90% | 100% | 86% | 100% | 100% | 4% |
+| Graph only | 45% | 36% | 80% | 29% | 29% | 97.2% | 100% | 51% |
+| **Agentic** | **93%** | 84% | **100%** | 100% | **93%** | 99.2% | 100% | **1%** |
 
 "Correct" means the answer agrees with the manual and states every fact on a list. "Faithful" is the share of an answer's claims that the retrieved passages support; refusals make no claims and are left out.
 
-**Who wrote the answers.** Gemini wrote 99 of 99 for dense and hybrid, 66 for BM25 and 39 for graph; in the remaining 33 and 60 nothing was found, so the reply was a refusal with no model involved. For the agent:
+**What changed since the last version of this table.** Two things, so they are shown apart:
 
-| Agentic replies | Count |
-|---|---|
-| Written by Gemini | 81 |
-| Gemini's answer rejected by the self-check, manual text used | 8 |
-| Rule-based reply, such as an unknown brand | 9 |
-| Not run: the daily quota ended first (an out-of-KB question) | 1 |
+| Correct, all 73 | Old prompt, old scoring | Old prompt, new scoring | New prompt, new scoring |
+|---|---|---|---|
+| Dense | 51% | 60% | 79% |
+| BM25 | 38% | 44% | 62% |
+| Hybrid | 58% | 66% | 89% |
+| Graph only | 27% | 36% | 45% |
+| Agentic | 85% | 93% | 93% |
+
+- **New prompt:** Gemini is told it may combine facts from several passages. Before, it refused 13 of 20 multi-hop questions for hybrid with every needed section in front of it. Hybrid now gets 90% of them, up from 20%.
+- **New scoring:** code looks for the listed facts, because the judge had failed answers that contained them word for word. Clear synonyms count, such as "too many suds" for "foam" or a fault's title for its code. The judge decides those once per question with every method's reply side by side.
 
 How to read this fairly:
 
-- **The agentic row was improved after seeing these questions.** The first run exposed two bugs. Gemini refused questions the graph had already answered when a model number was not in the passage, and "how do I fix a cracked phone screen" started the router's reset steps. Both rows are shown. Only questions nobody has tuned on can confirm the gain.
-- **The judge is strict about the fact list.** I read all 11 agentic misses. Six are right answers that left out a listed word, such as "ice" for "icing". Four are incomplete: one omits the cause, three name one of several possible faults. One is a wrong refusal.
-- **Hybrid beats the agent on single-fact questions** (68% against 64%), though that is one question out of 25.
-- Search finds the multi-hop passages (93-99% recall) but Gemini still answers only 15-20% of those questions from them. Joining sections is what the graph adds.
+- **The agent's lead fell from 27 points to 4,** which is 3 questions out of 73. Most of the old gap was the prompt holding the plain methods back. **The agent's own gain is all scoring;** the new prompt did not raise its total.
+- **The agent got one Tamil question wrong that it had right before** (`tamil-ta-12`, now a refusal).
+- **The scoring rules were written after reading the old test misses.** They were not adjusted to raise a method, but this is not a blind test. The prompt was checked only on the 28 development questions, which contain no multi-hop questions, so they could show harm and not benefit.
+- **The remaining agentic misses** are four incomplete answers (a listed cause, step or number left out) and that refusal.
+- One of dense's passes, `single-en-03`, looks generous: the reply mentions the air passage and not the filter.
+
+The old rows in full, with the replies, are in [rag-gemini-v1.json](eval/reports/rag-gemini-v1.json), and the new ones in [rag-gemini.json](eval/reports/rag-gemini.json).
 
 Reproduce: `python -m eval.llm_ablation`
 
@@ -193,62 +226,7 @@ No language model: the reply is composed from the manual's fields. "Answered" is
 
 Reproduce: `python -m eval.rag_eval`, `python -m eval.multilingual_wer --model small`, `python -m eval.noise_eval`, `python -m eval.asr_latency --models routed,small`
 
-### The original English-only build
-
-The LibriSpeech, latency and before/after numbers from here to the end of this section were measured on the earlier version (`base.en` only, BGE-small embeddings, no agent). They still describe the English fast path's accuracy, but not today's latency, which is in the tables above.
-
-### ASR accuracy — LibriSpeech test-clean
-
-LibriSpeech test-clean, 300 clips (44 minutes of real human speech), int8 quantized, CPU, offline.
-
-| Model | WER | CER | Median decode | Real-time factor |
-|---|---|---|---|---|
-| tiny.en | 4.43% | 3.76% | 256 ms | 0.030× |
-| **base.en** (default) | **3.30%** | **3.35%** | **466 ms** | **0.054×** |
-| small.en | 2.71% | 3.27% | 1485 ms | 0.172× |
-
-`small.en` buys 0.59 points of WER for 3.2× the decode time. In a conversation that trade is bad: the extra second of silence is more noticeable than the occasional misheard word, and the errors it fixes are mostly proper nouns, which the KB vocabulary hint (below) already helps with. **base.en** is the English model for that reason.
-
-Reproduce: `python -m eval.wer_eval --dataset librispeech --limit 300 --model base.en`
-
-### Latency — per stage
-
-Streaming path, measured client-side against a live server over six different spoken questions: wall clock from *the VAD detecting end of speech* to *the first byte of audio arriving at the client*. This is the pause a user actually sits through.
-
-| Stage | Median |
-|---|---|
-| VAD, per 32 ms frame | 0.15 ms (215× faster than real time) |
-| ASR queue wait | 0.0 ms |
-| ASR (final transcript) | 447 ms |
-| Retrieval (hybrid + RRF) | 5.9 ms |
-| LLM (extractive backend) | 0.3 ms |
-| TTS, to first audio frame | ~530 ms |
-| **End of speech → first audio** | **981 ms** (range 876–1089, n = 6) |
-
-ASR and TTS are 97% of it. Retrieval and the extractive backend are rounding errors — worth knowing before optimizing the wrong stage.
-
-The batch endpoint (`/chat`, no streaming) is slower by construction, because it synthesizes the whole reply before returning anything: **1.22 s** median end to end (24 turns, `eval/latency_eval.py`).
-
-Reproduce: `python -m eval.latency_eval --runs 4` and `python scripts/ws_probe.py`
-
-### One optimization, before and after
-
-Partial transcripts and the final transcript share a single Whisper model, so they contend for it. Partials were being launched on any frame classified as speech — including frames inside the end-of-utterance pause. The result: roughly one turn in two had a partial still decoding when the endpoint fired, and the answer queued behind it.
-
-The fix is one condition — never start a partial once the user has stopped making sound, so any partial in flight has the full 600 ms hangover to finish in.
-
-A/B on a fixed question, six turns each, everything else identical:
-
-| | Median response latency |
-|---|---|
-| Before | 1379 ms |
-| After | **1142 ms** |
-
-−237 ms (−17%), and `asr_queue` reads 0.0 ms on every turn afterwards. (The 981 ms headline above is the same build measured across six *different* questions, which are shorter on average than this one — hence the lower figure. The A/B holds the question fixed so the comparison means something.)
-
-The `asr_queue` stage exists in the metrics table specifically so this class of problem cannot hide inside an inflated ASR number. It was found by noticing that the reported stages summed to ~250 ms less than the latency the client observed.
-
-That was not the end of it. The same build in a CPU-limited container showed `asr_queue` back at **856 ms**: partial decodes there take longer than the 600 ms hangover, so avoiding the pause is not enough — the decode simply cannot finish in time. The condition is therefore adaptive rather than a constant tuned on a fast laptop. The server measures what a partial actually costs on the machine it is running on and stops starting them when that exceeds 80% of the hangover, since partials are a nicety and the final transcript is the product. In the container that restored `asr_queue` to 0.0 ms while still delivering live partials, at 846–939 ms end to end.
+The numbers for the first, English-only version are in [docs/original-build.md](docs/original-build.md).
 
 ---
 
@@ -282,6 +260,10 @@ docker compose up --build        # app on :8000, Qdrant on :6333
 ```
 
 Every model is baked into the image. The image is 3.8 GB on disk and 1.4 GB to download. It has been tested in Chrome with spoken English and Hindi and a photo, both offline and with the hosted services. Add `LLM_BACKEND=gemini`, `ASR_ENGINE=sarvam`, `TTS_ENGINE=sarvam` and the two keys to `.env` for the hosted setup.
+
+### A public demo
+
+[Dockerfile.hosted](Dockerfile.hosted) builds a 0.9 GB image with no local speech model: Sarvam does all the speech. It serves the page at once and loads the models behind it. On one CPU the page is up after 7 s and the first question can be asked after 11 s. [docs/deploy.md](docs/deploy.md) covers Google Cloud Run, the question limits and the cost.
 
 ### Other entry points
 
@@ -322,6 +304,10 @@ Everything is in [app/config.py](app/config.py) and overridable by environment v
 | `CONVERSATION_MEMORY_TURNS` | `3` | follow-up context per session; 0 disables |
 | `DEBUG_RETRIEVAL` | `false` | log transcript + retrieved chunks per query |
 | `TTS_LENGTH_SCALE` | `1.0` | `<1` speaks faster |
+| `HOSTED_ONLY` | `false` | for the public demo: Sarvam does all the speech, and no local speech model is loaded |
+| `QUESTIONS_PER_VISITOR`, `QUESTIONS_PER_DAY` | `0`, `0` | daily limits, reset at midnight in India; 0 means none |
+| `QUESTION_COUNTS_PATH` | `data/question-counts.json` | where those counts are kept between restarts |
+| `IDLE_CLOSE_S` | `0` | close a connection after this many seconds without a question; 0 means never |
 
 ### Diagnosing a wrong answer
 
@@ -421,13 +407,13 @@ Every fault and every repair step carries the page of the official manual it cam
 ## Testing
 
 ```bash
-pytest tests/ -v          # 204 tests, a few minutes
+pytest tests/ -v          # 229 tests, a few minutes
 ruff check app eval tests scripts
 ```
 
 The suite covers the parts that are wrong in a naive implementation rather than the parts that are easy to assert: that the VAD ignores room tone but not speech, that it does not split one sentence at its internal pauses, that segmentation is identical whether audio arrives in 100-sample or 5000-sample chunks, that a hard-wrapped markdown sentence is not truncated mid-answer, that the extractive backend never emits a word absent from its context, and that barge-in fires when the server has already finished sending but the client is still playing.
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) lints, runs the suite, gates on a synthetic-speech WER threshold, builds the image, and health-checks the container. The synthetic gate is a regression check, not an accuracy claim — TTS speech is unrealistically clean, and the honest accuracy number is the LibriSpeech one.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) lints, runs the suite, gates on a synthetic-speech WER threshold, builds both images, and health-checks the containers. The synthetic gate is a regression check, not an accuracy claim — TTS speech is unrealistically clean, and the honest accuracy number is the LibriSpeech one.
 
 ---
 

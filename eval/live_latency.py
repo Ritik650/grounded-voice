@@ -4,12 +4,13 @@
     python -m eval.live_latency --json eval/reports/live-latency.json
 
 Twenty spoken questions per language are streamed at real-time pace, like a microphone.
-Two clocks are reported, because they answer different questions:
+Two moments are timed. `sound` is the first audio of any kind, which in Hindi and Tamil may be
+the "checking the manual" line. `answer` is when the answer itself is heard: its first audio
+byte, or the end of that line if it is still playing. Each is timed from two starts:
 
-  endpoint_to_audio   the server announcing "speech_end" -> first audio byte. This is the
-                      figure the README has always quoted.
-  silence_to_audio    the last sample of speech -> first audio byte. What a person waits. It
-                      includes the 600 ms of silence needed to decide they have finished.
+  endpoint_to_*   from the server announcing "speech_end", as the README has always quoted.
+  silence_to_*    from the last sample of speech. What a person waits. It includes the 600 ms
+                  of silence needed to decide they have finished.
 
 Work done early, during that silence, improves the first number more than the second, so
 quoting only the first would flatter it. The clips are synthesised with Piper and cached.
@@ -34,6 +35,7 @@ from app.audio import float32_to_pcm16, load_audio, resample, write_wav
 
 CLIPS = Path("data/eval/live")
 FRAME = 512
+CLOCKS = ("endpoint_to_sound", "endpoint_to_answer", "silence_to_sound", "silence_to_answer")
 CODES = ("E7", "U4", "A5", "F13", "F24", "E3")
 TEMPLATES = {"hi": "एरर कोड {} का क्या मतलब है?", "ta": "பிழைக் குறியீடு {} என்றால் என்ன?"}
 
@@ -73,6 +75,7 @@ async def turn(ws, audio: np.ndarray) -> dict:
     stream = np.concatenate([noise[:8000], audio, noise])
     pcm, speech_end = float32_to_pcm16(stream), 8000 + len(audio)
     result: dict = {"reply": []}
+    checking_ms = 0.0
     clock = time.perf_counter()
 
     async def speak() -> None:
@@ -86,7 +89,11 @@ async def turn(ws, audio: np.ndarray) -> dict:
             message = await asyncio.wait_for(ws.recv(), 60)
             now = (time.perf_counter() - clock) * 1000
             if isinstance(message, bytes):
-                result.setdefault("audio_at", now)
+                result.setdefault("sound_at", now)
+                if not result["reply"]:  # the checking line
+                    checking_ms += len(message) / 2 / 22_050 * 1000
+                elif "answer_at" not in result:
+                    result["answer_at"] = max(now, result["sound_at"] + checking_ms)
                 continue
             message = json.loads(message)
             kind = message["type"]
@@ -101,8 +108,10 @@ async def turn(ws, audio: np.ndarray) -> dict:
                 result["timings"] = {k: v for k, v in message.items() if k != "type"}
     finally:
         mic.cancel()
-    result["endpoint_to_audio"] = round(result["audio_at"] - result["endpoint_at"])
-    result["silence_to_audio"] = round(result["audio_at"] - speech_end / 16)
+    for moment in ("sound", "answer"):
+        at = result[f"{moment}_at"]
+        result[f"endpoint_to_{moment}"] = round(at - result["endpoint_at"])
+        result[f"silence_to_{moment}"] = round(at - speech_end / 16)
     return result
 
 
@@ -116,7 +125,7 @@ def spread(values: list[float]) -> dict:
 
 
 def summarize(turns: list[dict]) -> dict:
-    summary = {k: spread([t[k] for t in turns]) for k in ("endpoint_to_audio", "silence_to_audio")}
+    summary = {k: spread([t[k] for t in turns]) for k in CLOCKS}
     stages = dict.fromkeys(k for t in turns for k in t["timings"])
     summary["stages"] = {k: spread([t["timings"].get(k, 0) for t in turns]) for k in stages}
     return summary
@@ -129,7 +138,8 @@ async def run(args) -> dict:
         audio = clips(texts, args.questions.stem if args.questions else language)
         turns = []
         async with websockets.connect(args.url, max_size=None) as ws:
-            await ws.recv()
+            while json.loads(await ws.recv())["type"] != "ready":  # it may still be warming
+                pass
             for text, clip in zip(texts, audio, strict=True):
                 try:
                     result = await turn(ws, clip)
