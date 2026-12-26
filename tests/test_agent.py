@@ -355,6 +355,29 @@ def test_a_misheard_code_is_asked_for_again(agent, question, language):
     assert plan.route == "clarify" and plan.text == phrase("repeat", language)
 
 
+@pytest.mark.parametrize(
+    ("question", "language"),
+    [
+        ("F7 के लिए कौन सा पार्ट चाहिए?", "hi"),
+        ("एरर कोड F61 का क्या मतलब है?", "hi"),
+        ("वॉशर पर एफ 7 दिख रहा है", "hi"),
+        ("F7 के लिए टिकट बनाओ", "hi"),
+        ("Create a service ticket for F7", "en"),
+        ("F7 on the washer", "en"),
+    ],
+)
+@pytest.mark.parametrize("earlier", [None, "What does E7 mean?", "What does F3 mean?"])
+def test_a_code_in_no_manual_is_refused_whatever_was_said_before(
+    agent, question, language, earlier
+):
+    session = SessionState()
+    if earlier:
+        agent.plan(earlier, session)
+    plan = agent.plan(question, session, language=language)
+    assert plan.route == "refuse" and plan.text == phrase("no_context", language)
+    assert plan.issues == [] and not agent.tickets.path.exists()
+
+
 def test_repair_steps_are_not_started_for_a_device_nobody_named(agent):
     assert agent.plan("How do I fix a cracked phone screen?").route != "guide"
     assert agent.plan("How do I fix the washer, it will not drain?").route == "guide"

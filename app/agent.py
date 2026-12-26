@@ -260,7 +260,8 @@ class Agent:
             english = llm.translate(question, "en", s["backend"]) or english
             mentions = self.graph.link(english)
 
-        if session.pending and mentions.category and not mentions.issues:
+        answers_which_device = mentions.category and not (mentions.issues or mentions.unknown_codes)
+        if session.pending and answers_which_device:
             # "Which device?" -> "the washing machine": resume the parked question.
             english = f"{session.pending} ({mentions.category})"
             mentions = self.graph.link(english)
@@ -286,9 +287,10 @@ class Agent:
         session, text, m = s["session"], s["english"].lower(), s["mentions"]
         if session.step is not None and _navigation(s["question"]):
             return {"route": "guide"}
-        if _TICKET.search(text):
+        unknown = m.unknown_codes and not m.issues
+        if _TICKET.search(text) and not unknown:  # else it would be filed for the last fault
             return {"route": "ticket"}
-        if m.other_brand or (m.unknown_codes and not m.issues):
+        if m.other_brand or unknown:
             return {"route": "refuse"}
         if m.ambiguous and not _SHARED.search(text):
             return {"route": "clarify"}
