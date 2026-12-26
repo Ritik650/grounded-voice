@@ -37,5 +37,5 @@ RUN python -m compileall -q app
 ENV KB_VECTORS_PATH=/models/kb-vectors.npz
 RUN python -c "from app.rag import KnowledgeBase; KnowledgeBase().ingest_directory()"
 
-# One worker: the question limits and the models live in one process. Cloud Run sets PORT.
+# One worker: the question limits and the models live in one process. Many hosts set PORT.
 CMD ["sh", "-c", "exec uvicorn app.server:app --host 0.0.0.0 --port ${PORT:-8080} --workers 1"]

@@ -312,8 +312,9 @@ class VoiceAssistant:
                 ms = (time.perf_counter() - timed["planned"]) * 1000
                 trace.stages.setdefault("llm", ms)
 
-        def first_sentence() -> str | None:
-            sentence = next(sentences, None)
+        def next_sentence() -> str | None:
+            with llm.turn_started(trace.t0):  # here, as each may run on a different thread
+                sentence = next(sentences, None)
             llm_time()
             return sentence
 
@@ -325,7 +326,7 @@ class VoiceAssistant:
                 # The answer is worked out on another thread. If it needs a hosted model it is
                 # not here within a moment, and a cached line fills the wait. Replies made by
                 # rule arrive at once and are not held up by it.
-                first = _WORKERS.submit(first_sentence)
+                first = _WORKERS.submit(next_sentence)
                 if not wait([first], CHECKING_AFTER_S).done:
                     checked_until = trace.mark(FIRST_SOUND)
                     for frame in checking:
@@ -333,7 +334,7 @@ class VoiceAssistant:
                         yield None, frame
                 sentence = first.result()
             else:
-                sentence = first_sentence()
+                sentence = next_sentence()
             while sentence is not None:
                 yield sentence, None
                 with trace.stage("tts_total"):
@@ -342,7 +343,7 @@ class VoiceAssistant:
                         trace.mark(FIRST_SOUND)
                         trace.mark(END_TO_END, at_least=checked_until)
                         yield sentence, frame
-                sentence = next(sentences, None)
+                sentence = next_sentence()
         finally:
             llm_time()
             registry.record(trace)

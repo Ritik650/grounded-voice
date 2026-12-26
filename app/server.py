@@ -14,7 +14,8 @@ Client -> server
 
 Server -> client
   {"type": "warming"}         the models are still loading; "ready" follows
-  {"type": "ready", ...}      handshake: sample rates, model names, devices with a manual
+  {"type": "ready", ...}      handshake: sample rates, model names, devices with a manual, and
+                              "hosted" when questions are sent to Sarvam and Google
   {"type": "vad", "state": "speech_start" | "speech_end"}
   {"type": "partial", "text"} provisional transcript; may be rewritten
   {"type": "final", "text", "language", "confident"}
@@ -324,6 +325,7 @@ class Session:
             and not self.segmenter.in_hangover
             and not self._partial_running
             and self._partial_ms <= self._partial_budget_ms
+            and self._heard_locally
         ):
             # Set the guard here, not inside the task: audio frames arrive faster than
             # the loop schedules tasks, so a flag set in the coroutine would let dozens
@@ -365,6 +367,16 @@ class Session:
         async with self._asr_lock:
             heard = await asyncio.to_thread(self.assistant.transcribe, audio, trace, language)
         return heard, trace.stages
+
+    @property
+    def _heard_locally(self) -> bool:
+        """Partials always run on the local model. When a hosted one will do the real work,
+        because the speech is not clearly English, they are wrong and slow: the first question
+        of every conversation waited 1 to 2 s behind one."""
+        routed = self._routed
+        if routed and routed.done() and not routed.exception():
+            return not self.assistant.asr.is_hosted(routed.result())
+        return not self.assistant.asr.is_hosted(None)
 
     @property
     def _partial_budget_ms(self) -> float:
@@ -448,7 +460,7 @@ class Session:
             data = base64.b64decode(encoded, validate=True)
             with trace.stage("vision"):
                 sighting = await asyncio.to_thread(
-                    read_photo, data, self.assistant.kb.graph, self.language
+                    read_photo, data, self.assistant.kb.graph, self.language, trace.t0
                 )
         except ValueError as exc:  # binascii.Error is one too
             await self.send_json({"type": "error", "message": str(exc)})
@@ -672,6 +684,8 @@ async def websocket_endpoint(websocket: WebSocket):
     visitor = visitor_address(websocket.headers.get("x-forwarded-for"), peer)
     session = Session(websocket, assistant, app.state.limit, visitor)
 
+    # The page tells visitors when what they say leaves this machine.
+    hosted = assistant.asr.is_hosted(None) and assistant.llm_backend == "gemini"
     await session.send_json(
         {
             "type": "ready",
@@ -679,6 +693,7 @@ async def websocket_endpoint(websocket: WebSocket):
             "tts_sample_rate": assistant.tts.sample_rate,
             "asr_model": assistant.asr.model_size,
             "llm_backend": assistant.llm_backend,
+            "hosted": hosted,
             "devices": [m.device for m in assistant.kb.graph.manuals],
         }
     )

@@ -7,4 +7,6 @@
 **/__pycache__
 data/eval
 data/photos
+demo
+_site
 tests

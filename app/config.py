@@ -112,9 +112,9 @@ class Settings(BaseSettings):
     # default alone. 3.6-flash and 3.5-flash-lite reject the parameter outright, so
     # it is dropped automatically on first use -- see GeminiBackend.stream.
     gemini_thinking_budget: int = 0
-    # Gemini once took 52 s to begin a reply. After this the manual's own text is used.
-    # The service rejects anything under 10.
-    gemini_timeout_s: int = 10
+    # Gemini once took 52 s to begin a reply. After either limit the manual's own text is used.
+    gemini_timeout_s: float = 4.0  # one call
+    turn_timeout_s: float = 6.0  # all calls of one turn, counted from the end of the question
 
     ollama_host: str = "http://localhost:11434"
     ollama_model: str = "llama3.2:1b"
@@ -135,7 +135,7 @@ class Settings(BaseSettings):
 
     # --- Public demo -----------------------------------------------------------
     # Sarvam does all the speech, English included, and no local speech model is loaded or
-    # needed in the image. Set for the Cloud Run demo; see docs/deploy.md.
+    # needed in the image. See Dockerfile.hosted and docs/deploy.md.
     hosted_only: bool = False
     questions_per_visitor: int = 0  # a day; 0: no limit
     questions_per_day: int = 0

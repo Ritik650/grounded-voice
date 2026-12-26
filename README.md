@@ -4,7 +4,7 @@
 
 # Real-Time Voice Assistant for Field Technicians
 
-<!-- live-link -->
+**[Demo (recorded)](https://ritik650.github.io/grounded-voice/)**: eight spoken questions in three languages, played back at the speed the real app answered them. A synthetic voice asks them. They are examples that the app hears and answers correctly; [the measured results](#measured-results) show how often it does not.
 
 ![A question about error E7 answered with the manual page, then the repair steps, then the same question in Hindi](docs/media/demo.gif)
 
@@ -115,7 +115,7 @@ Median and range in milliseconds, counted from the last word spoken. "First soun
 
 - **Hindi and Tamil answers come 1.1-1.3 s sooner** because Sarvam's speech is now played as it arrives. Its first audio takes 0.27 s instead of 1.24 s (medians of 9 requests).
 - **English with Gemini was slower than before.** Gemini's own first sentence took 1310 ms against 725 ms in the earlier run. English speech is local and did not change.
-- **The slowest turns are Gemini timeouts,** which hit 4 calls in 60 turns. Each call is cut off after 10 s and the manual's own text is used. The 19 s Hindi turn had a slow translation and then a timeout.
+- **The slowest turns are Gemini timeouts,** which hit 4 calls in 60 turns. The 19 s Hindi turn had a slow translation and then a timeout. Calls were cut off after 10 s then. The limit is now 4 s for a call and 6 s for all the calls of a turn, after which the manual's own text is used. These figures have not been measured again since.
 - An earlier run the same day was thrown away: Gemini took up to 30 s to answer a one-word prompt, and 10 turns timed out.
 
 Where the time goes, medians in ms:
@@ -261,9 +261,9 @@ docker compose up --build        # app on :8000, Qdrant on :6333
 
 Every model is baked into the image. The image is 3.8 GB on disk and 1.4 GB to download. It has been tested in Chrome with spoken English and Hindi and a photo, both offline and with the hosted services. Add `LLM_BACKEND=gemini`, `ASR_ENGINE=sarvam`, `TTS_ENGINE=sarvam` and the two keys to `.env` for the hosted setup.
 
-### A public demo
+### Sharing it
 
-[Dockerfile.hosted](Dockerfile.hosted) builds a 0.9 GB image with no local speech model: Sarvam does all the speech. It serves the page at once and loads the models behind it. On one CPU the page is up after 7 s and the first question can be asked after 11 s. [docs/deploy.md](docs/deploy.md) covers Google Cloud Run, the question limits and the cost.
+[Dockerfile.hosted](Dockerfile.hosted) builds a 0.9 GB image with no local speech model: Sarvam does all the speech. On one CPU it is ready 11 s after it starts. To show the real app to someone, `scripts/share_live.ps1` runs it here behind a temporary link. [docs/deploy.md](docs/deploy.md) covers both, and how the recorded demo is made.
 
 ### Other entry points
 
@@ -299,12 +299,12 @@ Everything is in [app/config.py](app/config.py) and overridable by environment v
 | `QDRANT_URL` | `:memory:` | or `http://localhost:6333` to persist |
 | `VAD_MIN_SILENCE_MS` | `600` | end-of-utterance hangover; raise if it cuts you off |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | see the Gemini notes below |
-| `GEMINI_TIMEOUT_S` | `10` | after this the manual's own text is used; the service allows no less |
+| `GEMINI_TIMEOUT_S`, `TURN_TIMEOUT_S` | `4`, `6` | seconds for one Gemini call, and for all calls of one turn; after either, the manual's own text is used |
 | `GEMINI_THINKING_BUDGET` | `0` | 0 disables thinking (halves latency); -1 model default |
 | `CONVERSATION_MEMORY_TURNS` | `3` | follow-up context per session; 0 disables |
 | `DEBUG_RETRIEVAL` | `false` | log transcript + retrieved chunks per query |
 | `TTS_LENGTH_SCALE` | `1.0` | `<1` speaks faster |
-| `HOSTED_ONLY` | `false` | for the public demo: Sarvam does all the speech, and no local speech model is loaded |
+| `HOSTED_ONLY` | `false` | for a small server: Sarvam does all the speech, and no local speech model is loaded |
 | `QUESTIONS_PER_VISITOR`, `QUESTIONS_PER_DAY` | `0`, `0` | daily limits, reset at midnight in India; 0 means none |
 | `QUESTION_COUNTS_PATH` | `data/question-counts.json` | where those counts are kept between restarts |
 | `IDLE_CLOSE_S` | `0` | close a connection after this many seconds without a question; 0 means never |
@@ -424,7 +424,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) lints, runs the suite,
 - **For Hindi and Tamil the self-check covers only codes, and numbers written as digits.** A wrongly worded sentence, or a quantity written in words, can get through.
 - **Photos have not been tested on real devices**, only on rendered labels.
 - **All 99 test questions were written by the author.** A blank set of 30 for someone else to fill in is in [eval/questions/](eval/questions); it must never be used for tuning.
-- **Live partial transcripts switch themselves off** on slower CPUs, including the test machine.
+- **Text appears while you speak only for clear English,** which is recognised on this computer, and it switches itself off on slower CPUs, often including the test machine. Hindi and Tamil appear when you stop.
 - **No order numbers.** The manuals name the part but give no catalogue number, so neither does the assistant.
 - **Barge-in depends on echo cancellation.** No server-side AEC; the browser's `echoCancellation` or headphones do that job.
 - **Whisper is not a streaming model.** Partial transcripts are re-decodes of the growing buffer, so earlier words can be rewritten as more audio arrives. Only the endpointed final transcript drives an answer.

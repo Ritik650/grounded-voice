@@ -1,0 +1,36 @@
+name: Demo
+
+# Publishes the recorded demo: https://ritik650.github.io/grounded-voice/
+on:
+  push:
+    branches: [main, recorded-demo]
+    paths: [frontend/**, demo/**, scripts/build_demo.sh, .github/workflows/demo.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the site
+        run: bash scripts/build_demo.sh _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

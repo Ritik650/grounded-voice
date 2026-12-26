@@ -216,10 +216,10 @@ class Translator:
 def translator(monkeypatch):
     monkeypatch.setitem(llm.BACKENDS, "translator", Translator)
     llm.get_llm.cache_clear()
-    llm.translate.cache_clear()
+    llm.translated.cache_clear()
     yield Translator
     llm.get_llm.cache_clear()
-    llm.translate.cache_clear()
+    llm.translated.cache_clear()
 
 
 def test_translation_is_used_when_its_numbers_match(translator):

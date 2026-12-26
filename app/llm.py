@@ -16,8 +16,13 @@ removes most of the generation time from time-to-first-audio.
 from __future__ import annotations
 
 import logging
+import queue
 import re
+import threading
+import time
 from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import cache, lru_cache
 
@@ -40,6 +45,9 @@ SYSTEM_PROMPT = (
     "no emoji, no citation brackets -- all of it gets read aloud literally.\n"
     "- Expand abbreviations and symbols into words a person would say."
 )
+
+# The least the service accepts. The limits that matter are in `within_limits`.
+GEMINI_HTTP_TIMEOUT_MS = 10_000
 
 NO_CONTEXT_REPLY = PHRASES["no_context"]["en"]
 
@@ -288,6 +296,61 @@ class ExtractiveBackend:
         return " ".join(reply)
 
 
+# When the turn being answered must stop waiting for Gemini, on time.perf_counter's clock.
+_turn_ends: ContextVar[float | None] = ContextVar("turn_ends", default=None)
+
+
+@contextmanager
+def turn_started(at: float) -> Iterator[None]:
+    """Gemini calls made inside share what is left of one turn's time."""
+    token = _turn_ends.set(at + settings.turn_timeout_s)
+    try:
+        yield
+    finally:
+        _turn_ends.reset(token)
+
+
+def within_limits(call: Callable[[], Iterator]) -> Iterator:
+    """The items of `call()`, or TimeoutError once the call or its turn has taken too long.
+
+    The call runs on its own thread, because the wait has to be cut off from outside: the
+    service refuses a deadline under 10 s, and an HTTP timeout only measures the gap between
+    two pieces of a reply. A call given up on is left to end by itself.
+    """
+    ends = time.perf_counter() + settings.gemini_timeout_s
+    if (turn_ends := _turn_ends.get()) is not None:
+        ends = min(ends, turn_ends)
+    if time.perf_counter() >= ends:
+        raise TimeoutError("no time left in this turn")
+    arrived: queue.SimpleQueue = queue.SimpleQueue()
+    abandoned = threading.Event()
+
+    def run() -> None:
+        try:
+            for item in call():
+                arrived.put(("item", item))
+                if abandoned.is_set():
+                    return
+            arrived.put(("end", None))
+        except Exception as exc:
+            arrived.put(("error", exc))
+
+    threading.Thread(target=run, daemon=True).start()
+    try:
+        while True:
+            try:
+                kind, value = arrived.get(timeout=max(0.0, ends - time.perf_counter()))
+            except queue.Empty:
+                raise TimeoutError("Gemini took too long") from None
+            if kind == "error":
+                raise value
+            if kind == "end":
+                return
+            yield value
+    finally:
+        abandoned.set()
+
+
 class GeminiBackend:
     """Hosted Gemini Flash, streamed token by token.
 
@@ -317,7 +380,7 @@ class GeminiBackend:
 
         self._client = genai.Client(
             api_key=settings.gemini_api_key,
-            http_options={"timeout": settings.gemini_timeout_s * 1000},
+            http_options={"timeout": GEMINI_HTTP_TIMEOUT_MS},
         )
         self.model = settings.gemini_model
         self._config = self._build_config()
@@ -355,8 +418,10 @@ class GeminiBackend:
             yield from self._generate(prompt, None)
 
     def _generate(self, prompt: str, config) -> Iterator[str]:
-        for event in self._client.models.generate_content_stream(
-            model=self.model, contents=prompt, config=config
+        for event in within_limits(
+            lambda: self._client.models.generate_content_stream(
+                model=self.model, contents=prompt, config=config
+            )
         ):
             if event.text:
                 yield event.text
@@ -428,7 +493,6 @@ def get_llm(backend: str | None = None):
         return ExtractiveBackend()
 
 
-@lru_cache(maxsize=1024)
 def translate(text: str, language: str, backend: str) -> str | None:
     """`text` in `language` by a language model, or None when that cannot be trusted.
 
@@ -436,9 +500,34 @@ def translate(text: str, language: str, backend: str) -> str | None:
     two sides differ. The caller then shows the original: "15 ohms" that becomes "50 ohms"
     in translation is worse than an answer in the wrong language.
     """
+    try:
+        return translated(text, language, backend)
+    except _NotTranslated:
+        return None
+
+
+_SCRIPTS = {"hi": "\u0900-\u097f", "ta": "\u0b80-\u0bff"}
+
+
+def _garbled(text: str, language: str) -> bool:
+    """Gemini sometimes slips into another Indian script, or changes script inside a word
+    ("वाasher"). Neither can be read or spoken. The danda is shared by all of them."""
+    if not (script := _SCRIPTS.get(language)):
+        return False
+    foreign = rf"(?![{script}\u0964\u0965])[\u0900-\u0dff]"
+    return bool(re.search(rf"{foreign}|[a-z][{script}]|[{script}][A-Za-z]", text))
+
+
+class _NotTranslated(Exception):
+    pass
+
+
+@lru_cache(maxsize=1024)
+def translated(text: str, language: str, backend: str) -> str:
+    """Raises when there is no translation, so that a failure is never what gets cached."""
     llm = get_llm(backend)
     if not hasattr(llm, "raw"):
-        return None
+        raise _NotTranslated
     prompt = (
         f"Translate this text for a repair technician into {LANGUAGES[language].name}. "
         "Reply with the translation only. Keep every instruction and every condition. Keep "
@@ -446,16 +535,18 @@ def translate(text: str, language: str, backend: str) -> str | None:
         f"numbers as digits, exactly as they are in the text.\n\n{text}"
     )
     try:
-        translated = " ".join(llm.raw(prompt).split())
+        result = " ".join(llm.raw(prompt).split())
+        if _garbled(result, language):
+            result = " ".join(llm.raw(prompt).split())
     except Exception as exc:
         log.warning("Translation failed (%s); keeping the original.", _brief(exc))
-        return None
-    if not translated or detect_text_language(translated) != language:
-        return None
-    if language != "en" and numbers_in(translated) != numbers_in(text):
+        raise _NotTranslated from exc
+    if not result or detect_text_language(result) != language or _garbled(result, language):
+        raise _NotTranslated
+    if language != "en" and numbers_in(result) != numbers_in(text):
         log.warning("Translation changed a number or code; keeping the original.")
-        return None
-    return translated
+        raise _NotTranslated
+    return result
 
 
 def answer(

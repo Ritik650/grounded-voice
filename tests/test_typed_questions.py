@@ -60,6 +60,9 @@ class _NoSpeech:
     def transcribe(self, *args, **kwargs):
         pass
 
+    def is_hosted(self, language):
+        return False
+
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):

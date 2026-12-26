@@ -7,6 +7,8 @@
 <!-- Address of the voice server, such as https://voice.example.com. Empty means the server
      that sent this page. Set it to host the page somewhere that never sleeps. -->
 <meta name="voice-server" content="">
+<!-- Folder of a recording to play back instead, with no server. See replay.js. -->
+<meta name="recording" content="">
 <title>Grounded Voice: fault codes answered aloud</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2cfb8'/%3E%3Cpath d='M10 8h12M10 16h12M10 24h12M9 9v6M9 17v6' stroke='%2315241a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
@@ -125,6 +127,16 @@
   .key:hover { background: var(--seat); }
   .key svg, .manual svg { width: 22px; height: 22px; flex: none; }
 
+  .privacy { max-width: 17em; margin: 14px 0 0; text-align: center; font-size: 15px; line-height: 1.35; color: var(--soft); }
+
+  /* ---- playing back a recording ---- */
+  .recorded { margin: 0; font-size: 17px; font-weight: 650; }
+  .replay .app { grid-template-rows: auto minmax(0, 1fr); gap: 16px 24px; }
+  .replay .recorded { grid-column: 1 / -1; }
+  .replay :is(#talk, #photo, #ask) { display: none; }
+  .replay .row + .act { margin-top: 10px; }
+  .replay .keys { grid-template-columns: repeat(2, 1fr); }
+
   .brand { padding-top: 16px; text-align: center; font-size: 15px; line-height: 1.35; color: var(--soft); }
   .brand strong { display: block; color: var(--ink); font-size: 21px; font-weight: 700; font-stretch: 112%; }
 
@@ -219,10 +231,15 @@
     .say { font-size: 20px; }
     .step { font-size: 24px; }
     .brand { display: none; }
+    .privacy { order: 5; max-width: none; margin: 0; padding: 0 16px calc(10px + env(safe-area-inset-bottom)); font-size: 14px; }
+    .recorded { order: 0; padding: calc(8px + env(safe-area-inset-top)) 18px 8px; font-size: 15px; text-align: center; }
+    .replay .lcd { border-radius: 22px; margin: 0 8px; padding-top: 10px; }
     .row .act { flex: 1 1 auto; }
   }
   @media (max-width: 900px) {
     .dock { margin: 0; display: grid; grid-template-columns: 2.5fr 1fr 1fr 1fr; gap: 8px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
+    .dock:has(+ .privacy:not([hidden])) { padding-bottom: 8px; }
+    .replay .dock { grid-template-columns: 1fr 1fr; }
     .keys { display: contents; }
     .key { min-height: 64px; padding: 8px 1px 6px; font-size: 14px; font-stretch: 82%; white-space: nowrap; }
     .talk { width: 100%; height: 64px; margin: 0; border-radius: 16px; flex-direction: row; gap: 6px; font-size: 18px; font-stretch: 90%; white-space: nowrap; box-shadow: 0 -4px 0 var(--go-low) inset; }
@@ -242,6 +259,7 @@
 </head>
 <body>
 <main class="app">
+  <p class="recorded" id="recorded" hidden>Recorded from the real app, at its real speed.</p>
   <section class="remote" aria-label="Controls">
     <div class="lcd">
       <div class="lcd-top">
@@ -274,6 +292,7 @@
         </button>
       </div>
     </div>
+    <p class="privacy" id="privacy" hidden>Your voice, text and photos are sent to Sarvam and Google to answer you.</p>
     <div class="brand"><strong>Grounded Voice</strong><a href="https://github.com/Ritik650/grounded-voice">Code and test results on GitHub</a></div>
     <input type="file" id="photo-file" accept="image/*" capture="environment" hidden>
   </section>
@@ -353,6 +372,7 @@ const S = {
   turn: null, partial: null, awaiting: null,
   sampleRate: 16000, ttsRate: 22050, stream: null, micCtx: null, micLevel: null,
   playCtx: null, outLevel: null, nextPlayAt: 0, sources: [],
+  recorded: null, question: null,
 };
 
 function el(tag, className, text) {
@@ -452,8 +472,22 @@ function peak(analyser) {
 
 function showIntro() {
   log.replaceChildren($("intro").content.cloneNode(true));
-  for (const button of log.querySelectorAll(".sample")) button.onclick = () => ask(button.dataset.ask);
+  if (S.recorded) showRecordedQuestions();
+  else for (const button of log.querySelectorAll(".sample")) button.onclick = () => ask(button.dataset.ask);
   showDevices();
+}
+function showRecordedQuestions() {
+  log.querySelector("h1 + p").textContent = "Pick a question to hear it asked and answered. A synthetic voice asks. The answer comes from the maker’s own manual, with the page it is on.";
+  log.querySelectorAll(".sample").forEach((sample) => sample.remove());
+  for (const { turn, text, note } of S.recorded.questions) {
+    const sample = el("button", "sample"), words = el("span", "", text);
+    if (note) words.lang = /[\u0b80-\u0bff]/.test(text) ? "ta" : "hi";
+    sample.type = "button";
+    sample.append(words);
+    if (note) sample.append(el("small", "", note));
+    sample.onclick = () => { openSpeaker(); stopPlayback(); S.ws.send(JSON.stringify({ type: "question", turn })); };
+    $("covers").before(sample);
+  }
 }
 function showDevices() {
   const covers = $("covers");
@@ -559,6 +593,7 @@ function finishAnswer(turn, timings) {
     details.append(el("summary", "", `First sound after ${(first / 1000).toFixed(1)} s${answer - first > 100 ? `, answer after ${(answer / 1000).toFixed(1)} s` : ""}`), list);
     turn.timing.replaceChildren(details);
   }
+  if (S.recorded && !turn.another) turn.actions.after(turn.another = button("Another question", startOver));
   toEnd();
 }
 
@@ -631,7 +666,7 @@ function connect() {
   clearTimeout(S.retryTimer);
   if (S.ws && S.ws.readyState <= WebSocket.OPEN) return;
   if (S.link !== "offline") S.link = "connecting";
-  const ws = new WebSocket(server.replace(/^http/, "ws") + "/ws");
+  const ws = S.recorded ? new S.recorded.Socket() : new WebSocket(server.replace(/^http/, "ws") + "/ws");
   ws.binaryType = "arraybuffer";
   S.ws = ws;
   ws.onmessage = (event) => { if (ws === S.ws) receive(event.data); };
@@ -658,6 +693,7 @@ function transmit(message) {
 
 function stayAwake() {
   clearTimeout(S.idleTimer);
+  if (S.recorded) return;  // nothing is kept running
   S.idleTimer = setTimeout(() => {
     if (S.link !== "open") return;
     if (S.speaking || S.thinking) return stayAwake();
@@ -677,6 +713,7 @@ function receive(data) {
     case "ready":
       S.link = "open"; S.retry = 1000;
       S.sampleRate = msg.sample_rate; S.ttsRate = msg.tts_sample_rate; S.devices = msg.devices;
+      $("privacy").hidden = !msg.hosted || Boolean(S.recorded);
       showDevices(); stayAwake();
       if (S.queue.length) { S.thinking = true; S.awaiting = S.queue[0].type === "image" ? "photo" : "final"; }
       S.queue.splice(0).forEach((m) => S.ws.send(JSON.stringify(m)));
@@ -766,6 +803,24 @@ function settle() { if (S.speaking && S.audioDone && !S.sources.length) { S.spea
 function stopPlayback() {
   for (const source of S.sources) { source.onended = null; try { source.stop(); } catch { /* already ended */ } }
   S.sources = []; S.nextPlayAt = 0; S.speaking = false; S.audioDone = true;
+}
+
+// A recorded question, heard where the visitor's own voice would be. null stops it.
+function playQuestion(sound) {
+  if (S.question) { S.question.onended = null; S.question.stop(); S.question = null; }
+  S.recording = false; S.micLevel = null;
+  if (sound) {
+    S.question = S.playCtx.createBufferSource();
+    S.question.buffer = sound;
+    S.micLevel = S.playCtx.createAnalyser();
+    S.micLevel.fftSize = 512;
+    S.question.connect(S.micLevel);
+    if (S.sound) S.micLevel.connect(S.playCtx.destination);
+    S.question.onended = () => { playQuestion(null); render(); };
+    S.question.start();
+    S.recording = true;
+  }
+  render();
 }
 
 // ---------- microphone ----------
@@ -860,17 +915,18 @@ $("photo-file").onchange = (event) => {
 };
 $("sound").onclick = () => {
   S.sound = !S.sound;
-  if (!S.sound) { stopPlayback(); render(); }
+  if (!S.sound) { stopPlayback(); if (S.question) S.micLevel.disconnect(); render(); }
   $("sound").setAttribute("aria-pressed", S.sound);
   $("sound-label").textContent = S.sound ? "Sound on" : "Sound off";
   $("sound-icon").setAttribute("d", S.sound ? "M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" : "M16 9.500l5 5M21 9.500l-5 5");
 };
-$("reset").onclick = () => {
+$("reset").onclick = startOver;
+function startOver() {
   stopPlayback();
   if (S.link === "open") S.ws.send('{"type":"reset"}');
   Object.assign(S, { turn: null, partial: null, codes: [], detail: "", lang: "", thinking: false, awaiting: null, queue: [], trouble: null });
   showIntro(); render();
-};
+}
 $("ask").onsubmit = (event) => {
   event.preventDefault();
   ask($("question").value);
@@ -879,8 +935,21 @@ $("ask").onsubmit = (event) => {
 };
 addEventListener("keydown", (event) => { if (event.key === "Escape" && S.speaking) hush(); });
 
-showIntro();
-connect();
+const recording = document.querySelector('meta[name="recording"]').content;
+if (recording) {
+  document.body.classList.add("replay");
+  $("recorded").hidden = false;
+  LCD.ready[1] = "Pick a question";
+  LCD.connecting[0] = "Loading";
+  LCD.hearing[0] = "Hearing the question";
+  import("./static/replay.js")
+    .then(({ openRecording }) => openRecording(recording, playQuestion))
+    .then((recorded) => { S.recorded = recorded; showIntro(); connect(); })
+    .catch(() => { S.link = "offline"; LCD.offline[1] = "Reload the page to try again"; render(); });
+} else {
+  showIntro();
+  connect();
+}
 </script>
 </body>
 </html>

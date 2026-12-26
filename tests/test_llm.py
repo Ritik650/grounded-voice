@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import time
+
+import pytest
+
 from app import llm
+from app.config import settings
 
 CONTEXT = (
     "[1] (plans.md) The Gigabit plan costs eighty dollars a month and includes "
@@ -281,3 +286,64 @@ def test_the_same_wording_gets_the_same_synonym_verdict_for_every_method():
     accept_synonyms([{"id": "q", "question": "What is F18?"}], methods, judge)
     assert len(asked) == 1
     assert [r["correct"] for r in methods["dense"] + methods["hybrid"]] == [True, True, False]
+
+
+def test_a_slow_gemini_call_is_given_up_on(monkeypatch):
+    monkeypatch.setattr(settings, "gemini_timeout_s", 0.2)
+
+    def slow():
+        yield "first"
+        time.sleep(2)
+        yield "too late"
+
+    got, started = [], time.perf_counter()
+    with pytest.raises(TimeoutError):
+        for item in llm.within_limits(slow):
+            got.append(item)
+    assert got == ["first"] and time.perf_counter() - started < 1
+
+
+def test_calls_in_one_turn_share_its_time(monkeypatch):
+    monkeypatch.setattr(settings, "turn_timeout_s", 0.3)
+
+    def call():
+        time.sleep(0.2)
+        yield "done"
+
+    with llm.turn_started(time.perf_counter()):
+        assert list(llm.within_limits(call)) == ["done"]
+        with pytest.raises(TimeoutError):
+            list(llm.within_limits(call))
+        with pytest.raises(TimeoutError):  # and nothing is asked once the time is gone
+            list(llm.within_limits(lambda: pytest.fail("called")))
+    assert list(llm.within_limits(call)) == ["done"]
+
+
+def test_a_failed_translation_is_tried_again(monkeypatch):
+    replies = [TimeoutError("slow"), "बिजली बंद करें।"]
+
+    class Model:
+        def raw(self, prompt):
+            reply = replies.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+    monkeypatch.setattr(llm, "get_llm", lambda backend: Model())
+    llm.translated.cache_clear()
+    assert llm.translate("Switch off the power.", "hi", "gemini") is None
+    assert llm.translate("Switch off the power.", "hi", "gemini") == "बिजली बंद करें।"
+    llm.translated.cache_clear()
+
+
+@pytest.mark.parametrize("bad", ["ওয়াশার का प्लग निकालें।", "वाasher का प्लग निकालें।"])
+def test_a_translation_that_mixes_scripts_is_asked_for_again(monkeypatch, bad):
+    good = "वॉशर का plug निकालें।"
+    replies = [bad, good, bad, bad]
+    model = type("Model", (), {"raw": lambda self, prompt: replies.pop(0)})()
+    monkeypatch.setattr(llm, "get_llm", lambda backend: model)
+    llm.translated.cache_clear()
+    assert llm.translate("Unplug the washer.", "hi", "gemini") == good
+    llm.translated.cache_clear()
+    assert llm.translate("Unplug the washer.", "hi", "gemini") is None
+    llm.translated.cache_clear()
