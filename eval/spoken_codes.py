@@ -1,10 +1,13 @@
-"""The 20 spoken Hindi questions through the app's own recogniser: codes, errors, time, memory.
+"""Spoken Hindi questions through the app's own recogniser: codes, errors, time, memory.
 
     python -m eval.spoken_codes --hindi-model "" --json before.json      # small for everything
     python -m eval.spoken_codes --json after.json                        # the fine-tuned model
+    python -m eval.spoken_codes --recorded                    # a real voice: eval/record_codes.py
 
 Everything is as in the running app on a CPU: preprocessing, language detection, int8, greedy
-decoding with its one retry. A synthetic voice reads the questions. A code counts as right when
+decoding with its one retry. The default 20 questions are read by a synthetic voice, and the way
+codes are read (app/quantities.py) was improved on them. The recorded ones use other codes and
+must stay unseen: score them, but never change that code because of what they show. A code counts as right when
 the assistant would act on it, however it was spelled; any other code it would act on is wrong.
 """
 
@@ -22,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.asr import RoutedASR
 from app.audio import load_audio
 from app.config import settings
+from app.manuals import _loose
 from app.preprocess import preprocess
 from eval.scoring import fault_codes, normalize, score
 
@@ -30,7 +34,10 @@ try:
 except ImportError:
     psutil = None
 
-CLIPS = Path(__file__).resolve().parent.parent / "training" / "spoken-hi"
+ROOT = Path(__file__).resolve().parent.parent
+CLIPS = ROOT / "training" / "spoken-hi"
+RECORDED = ROOT / "eval" / "questions" / "spoken_codes_hi.json"
+RECORDINGS = ROOT / "data" / "recordings"
 
 
 def memory_mb() -> tuple[float, float]:
@@ -44,12 +51,17 @@ def memory_mb() -> tuple[float, float]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hindi-model", default=settings.asr_hindi_model)
+    parser.add_argument("--recorded", action="store_true", help="the questions you recorded")
     parser.add_argument("--json", type=Path)
     args = parser.parse_args()
     settings.asr_hindi_model = args.hindi_model
 
-    questions = json.loads((CLIPS / "questions.json").read_text(encoding="utf-8"))
-    clips = [load_audio(CLIPS / q["file"]) for q in questions]
+    source = RECORDED if args.recorded else CLIPS / "questions.json"
+    folder = RECORDINGS if args.recorded else CLIPS
+    questions = json.loads(source.read_text(encoding="utf-8"))
+    if missing := [q["file"] for q in questions if not (folder / q["file"]).exists()]:
+        parser.error(f"not recorded yet: {', '.join(missing)}. Run python -m eval.record_codes")
+    clips = [load_audio(folder / q["file"]) for q in questions]
     before = memory_mb()
     asr = RoutedASR(device="cpu", compute_type="int8")
     if args.hindi_model and not asr.hindi:
@@ -62,7 +74,7 @@ def main() -> int:
         start = time.perf_counter()
         heard = asr.transcribe(clip)
         times.append((time.perf_counter() - start) * 1000)
-        said, got = set(question["codes"]), fault_codes(heard.text)
+        said, got = {_loose(c) for c in question["codes"]}, fault_codes(heard.text)
         rows.append(
             {
                 "question": question["question"],
@@ -76,6 +88,7 @@ def main() -> int:
     used, reserved = (now - then for now, then in zip(memory_mb(), before, strict=True))
     report = {
         "hindi_model": Path(args.hindi_model).name if asr.hindi else asr.model_size,
+        "voice": "recorded" if args.recorded else "synthetic",
         "clips": len(rows),
         "codes_said": sum(len(q["codes"]) for q in questions),
         "codes_right": sum(len(r["right"]) for r in rows),

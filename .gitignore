@@ -20,5 +20,6 @@ eval/results/
 .idea/
 .vscode/
 
-# Photos of real devices stay on this machine
+# Photos of real devices and recorded voices stay on this machine
 data/photos/
+data/recordings/
