@@ -233,3 +233,23 @@ def test_hosted_only_loads_no_local_speech_model(monkeypatch):
     asr.client = _sarvam(monkeypatch, lambda _: httpx.Response(500))
     heard = asr.transcribe_final(np.zeros(16_000, np.float32))
     assert heard and not heard.confident, "a failure must lead to asking again, not to silence"
+
+
+def test_scores_compare_two_models_on_the_same_clips():
+    from eval.scoring import change, score
+
+    said = [("a b c d", "a b c d"), ("e f g h", "e f g h")] * 10
+    heard = [(ref, ref.replace("b", "x")) for ref, _ in said]
+    assert score(said)["wer"] == 0 and score(heard)["wer"] == 0.125
+    gain = change(heard, said)
+    assert gain["wer"] == -0.125 and gain["wer_ci95"][1] < 0
+    # Twenty clips of two sentences are two independent samples, not twenty.
+    by_sentence = score(heard, groups=[ref for ref, _ in said])
+    assert by_sentence["wer"] == 0.125 and by_sentence["wer_ci95"] == [0.0, 0.25]
+
+
+@pytest.mark.parametrize("text", ["एरर कोड F03", "एरर कोड एफ तीन", "f3 आ रहा है"])
+def test_a_fault_code_counts_however_it_is_written(text):
+    from eval.scoring import fault_codes
+
+    assert fault_codes(text) == {"F3"}
