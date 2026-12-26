@@ -51,3 +51,8 @@ def test_the_recorder_presses_the_buttons_the_page_shows():
     for language, asked in BUTTONS.items():
         line = re.search(rf"^  {language}: (\[\[.*\]\]),$", page, re.MULTILINE)
         assert tuple(text for _, text in json.loads(line[1])) == asked
+
+
+def test_only_the_recording_plays_through_the_silent_switch():
+    assert 'audioSession.type = "playback"' in (ROOT / "frontend/replay.js").read_text("utf-8")
+    assert "audioSession" not in (ROOT / "frontend/index.html").read_text("utf-8")

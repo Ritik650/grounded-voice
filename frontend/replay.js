@@ -12,6 +12,10 @@
 //     next      { text of a button: id of the turn it leads to }
 
 export async function openRecording(url, playQuestion) {
+  // An iPhone in silent mode mutes Web Audio unless the page says it is a player. Only here:
+  // the live app needs the microphone, which this setting rules out.
+  if (navigator.audioSession) navigator.audioSession.type = "playback";
+
   const load = async (file) => {
     const response = await fetch(new URL(file, new URL(url, location.href)));
     if (!response.ok) throw new Error(`${file}: ${response.status}`);
