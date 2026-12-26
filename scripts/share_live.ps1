@@ -69,8 +69,20 @@ try {
             $text -match 'https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com') { $Matches[0] }
     }
 
+    # A name that is opened before it exists stays "not found" for a while, so ask Cloudflare's
+    # own name server, which does not remember misses, before showing the link.
+    Write-Host 'Waiting for the link to work.'
+    $server = try { (Resolve-DnsName trycloudflare.com -Type NS -DnsOnly -ErrorAction Stop | Where-Object NameHost)[0].NameHost } catch { '1.1.1.1' }
+    $end = (Get-Date).AddSeconds(60)
+    $found = $false
+    while (-not $found -and (Get-Date) -lt $end) {
+        $found = try { [bool](Resolve-DnsName ([uri]$link).Host -Server $server -Type A -DnsOnly -ErrorAction Stop) } catch { $false }
+        if (-not $found) { Start-Sleep -Seconds 1 }
+    }
+
     Write-Host "`n    $link`n" -ForegroundColor Green
-    Write-Host "Live now. If it does not open at once, try again in a few seconds."
+    if ($found) { Write-Host 'Live now.' }
+    else { Write-Host 'The app is running, but the link could not be checked. Give it a minute before opening it.' }
     Write-Host "Limits: $PerVisitor questions for each visitor and $PerDay in all, a day. Log: $logs\app.log"
     $null = Read-Host 'Press Enter to stop'
 }

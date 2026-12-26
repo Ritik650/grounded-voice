@@ -407,7 +407,7 @@ Every fault and every repair step carries the page of the official manual it cam
 ## Testing
 
 ```bash
-pytest tests/ -v          # 229 tests, a few minutes
+pytest tests/ -v          # 238 tests, a few minutes
 ruff check app eval tests scripts
 ```
 

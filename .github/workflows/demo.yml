@@ -3,7 +3,7 @@ name: Demo
 # Publishes the recorded demo: https://ritik650.github.io/grounded-voice/
 on:
   push:
-    branches: [main, recorded-demo]
+    branches: [main]
     paths: [frontend/**, demo/**, scripts/build_demo.sh, .github/workflows/demo.yml]
   workflow_dispatch:
 
