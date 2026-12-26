@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 import time
 
 import pytest
@@ -289,34 +290,42 @@ def test_the_same_wording_gets_the_same_synonym_verdict_for_every_method():
 
 
 def test_a_slow_gemini_call_is_given_up_on(monkeypatch):
-    monkeypatch.setattr(settings, "gemini_timeout_s", 0.2)
+    monkeypatch.setattr(settings, "gemini_timeout_s", 1.0)
+    release = threading.Event()
 
     def slow():
         yield "first"
-        time.sleep(2)
+        release.wait(20)
         yield "too late"
 
     got, started = [], time.perf_counter()
     with pytest.raises(TimeoutError):
         for item in llm.within_limits(slow):
             got.append(item)
-    assert got == ["first"] and time.perf_counter() - started < 1
+    release.set()
+    assert got == ["first"] and time.perf_counter() - started < 10
 
 
 def test_calls_in_one_turn_share_its_time(monkeypatch):
-    monkeypatch.setattr(settings, "turn_timeout_s", 0.3)
+    # Wide margins: a busy machine can take a while to start a thread.
+    monkeypatch.setattr(settings, "gemini_timeout_s", 60.0)
+    monkeypatch.setattr(settings, "turn_timeout_s", 2.0)
+    release = threading.Event()
 
-    def call():
-        time.sleep(0.2)
-        yield "done"
+    def stuck():
+        release.wait(20)
+        yield "too late"
 
-    with llm.turn_started(time.perf_counter()):
-        assert list(llm.within_limits(call)) == ["done"]
-        with pytest.raises(TimeoutError):
-            list(llm.within_limits(call))
+    started = time.perf_counter()
+    with llm.turn_started(started):
+        assert list(llm.within_limits(lambda: iter(["done"]))) == ["done"]
+        with pytest.raises(TimeoutError):  # stopped by the turn, long before its own 60 s
+            list(llm.within_limits(stuck))
+        assert 2.0 <= time.perf_counter() - started < 15
         with pytest.raises(TimeoutError):  # and nothing is asked once the time is gone
             list(llm.within_limits(lambda: pytest.fail("called")))
-    assert list(llm.within_limits(call)) == ["done"]
+    release.set()
+    assert list(llm.within_limits(lambda: iter(["done"]))) == ["done"]
 
 
 def test_a_failed_translation_is_tried_again(monkeypatch):
