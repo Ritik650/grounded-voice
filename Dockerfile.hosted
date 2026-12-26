@@ -1,0 +1,37 @@
+# The public demo. No local speech models: see HOSTED_ONLY in app/config.py.
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HF_HUB_DISABLE_TELEMETRY=1 \
+    FASTEMBED_CACHE_PATH=/models/fastembed \
+    HF_HOME=/models/hf \
+    HOSTED_ONLY=true \
+    LLM_BACKEND=gemini \
+    ASR_ENGINE=sarvam \
+    TTS_ENGINE=sarvam
+
+WORKDIR /app
+
+# libgomp1 is required by ONNX Runtime.
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements-hosted.txt ./
+RUN pip install -r requirements-hosted.txt
+
+# Baked in, so that waking up reads the disk and not the network.
+COPY scripts/download_models.py scripts/
+COPY app/__init__.py app/config.py app/language.py app/manuals.py app/quantities.py app/rag.py app/
+RUN python scripts/download_models.py
+
+# From here on the models must come from the image.
+ENV HF_HUB_OFFLINE=1
+
+COPY app/ app/
+COPY frontend/ frontend/
+COPY data/kb/ data/kb/
+RUN python -m compileall -q app
+
+# One worker: the question limits and the models live in one process. Cloud Run sets PORT.
+CMD ["sh", "-c", "exec uvicorn app.server:app --host 0.0.0.0 --port ${PORT:-8080} --workers 1"]

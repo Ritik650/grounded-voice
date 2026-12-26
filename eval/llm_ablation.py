@@ -14,7 +14,8 @@ quota is gone; a later run repeats only what is missing, since every reply is ca
 
 A second model then judges each answer:
   faithful  share of the answer's factual claims that the retrieved passages support
-  correct   the answer agrees with the gold section and states every required fact
+  correct   the answer agrees with the gold section (the judge decides) and states every listed
+            fact (code decides; the judge only for a fact that may be there in synonyms)
 Refusals make no claims, so they are left out of `faithful`, and count as wrong for `correct`
 when the question had an answer.
 """
@@ -41,6 +42,7 @@ from app import llm
 from app.agent import Agent, Plan, render_context
 from app.config import ROOT, settings
 from app.language import phrase
+from app.quantities import NUMBER_VALUES, numbers_in
 from app.rag import Chunk, KnowledgeBase
 from eval.rag_eval import METHODS, load_questions
 
@@ -48,7 +50,7 @@ CACHE = ROOT / "data" / "eval" / "llm-cache"
 RETRY = (429, 500, 502, 503, 504)
 SPACING_S = 4.2  # the free tier allows about 15 requests a minute per model
 
-JUDGE = """You are checking a voice assistant for repair technicians. Be strict and literal.
+JUDGE = """You are checking a voice assistant for repair technicians.
 
 QUESTION: {question}
 
@@ -58,16 +60,36 @@ PASSAGES the assistant was given:
 REFERENCE, the correct manual section(s):
 {gold}
 
-FACTS the answer must state: {facts}
-
 ANSWER: {answer}
+
+PHRASES: {phrases}
 
 Reply with JSON only:
 {{"claims": <number of separate factual claims in ANSWER>,
  "supported": <how many of those claims PASSAGES directly support>,
- "correct": <true if ANSWER answers QUESTION, agrees with REFERENCE and states every one of
- FACTS; wording, language, and numbers written as words do not matter>,
- "problem": "<the first unsupported or wrong claim, or empty>"}}"""
+ "agrees": <true if ANSWER responds to QUESTION and nothing in it contradicts REFERENCE. Wording,
+ language and numbers written as words do not matter. Leaving something out is not a
+ contradiction, and when REFERENCE has several sections, giving one that fits is enough>,
+ "stated": <a list with true or false for each of PHRASES in order: true only if ANSWER says the
+ same thing in the same words or in clear synonyms, not if it is merely related>,
+ "problem": "<the first unsupported or contradicting claim, or empty>"}}"""
+
+
+def _says(word: str, sentence: str) -> bool:
+    """One word of a fact, allowing for endings ("heat" in "heating") and spelled-out numbers."""
+    if word in NUMBER_VALUES or any(ch.isdigit() for ch in word):
+        return numbers_in(word) <= numbers_in(sentence)
+    return any(w.startswith(word.rstrip("s")) for w in re.findall(r"[a-z]+", sentence.lower()))
+
+
+def states(fact: str, answer: str) -> bool:
+    """Are all the words of a listed fact in one sentence of the answer?
+
+    Not as one phrase: "between the indoor and outdoor units" does state "outdoor unit". A judge
+    model asked to do this failed answers that contained the fact word for word.
+    """
+    wanted = re.findall(r"[a-z]*\d+|[a-z]+", fact.lower())
+    return any(all(_says(w, s) for w in wanted) for s in llm.split_sentences(answer))
 
 
 class Gemini:
@@ -178,24 +200,34 @@ def reply_to(plan: Plan, write: Gemini) -> tuple[str | None, str]:
 
 def judge_one(row: dict, plan: Plan, reply: str, kb: KnowledgeBase, judge: Gemini) -> dict:
     gold = "\n\n".join(kb.graph.issues[g].text for g in row["gold"]) or "(none: must be refused)"
+    # Code looks for the listed facts. The judge is asked only about those it did not find,
+    # which may be there in other words.
+    unseen = [f for f in row.get("must_include") or [] if not states(f, reply)]
     raw = judge(
         JUDGE.format(
             question=row["question"],
             context=plan.context or "(none)",
             gold=gold,
-            facts="; ".join(row.get("must_include") or []) or "(none listed)",
             answer=reply,
+            phrases=json.dumps(unseen),
         ),
         as_json=True,
     )
     try:
         verdict = json.loads(raw or "")
+        verdict = verdict[0] if isinstance(verdict, list) else verdict
         claims, backed = int(verdict["claims"]), int(verdict["supported"])
-    except (ValueError, KeyError, TypeError):
+        agrees, stated = bool(verdict["agrees"]), list(verdict["stated"])
+    except (ValueError, KeyError, TypeError, IndexError):
         return {"faithful": None, "correct": None, "problem": "judge gave no usable verdict"}
+    synonyms = [f for f, said in zip(unseen, stated, strict=False) if said is True]
+    missing = [f for f in unseen if f not in synonyms]
     return {
         "faithful": min(1.0, backed / claims) if claims else None,
-        "correct": bool(verdict.get("correct")),
+        "correct": bool(row["gold"]) and agrees and not missing,
+        "agrees": agrees,
+        "synonyms": synonyms,
+        "missing": missing,
         "problem": str(verdict.get("problem") or ""),
     }
 
