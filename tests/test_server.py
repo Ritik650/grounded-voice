@@ -296,3 +296,21 @@ def test_early_transcript_is_discarded_when_the_user_goes_on():
         return assistant.decoded
 
     assert asyncio.run(scenario())[-1] == (16_000, "en"), "answered from half a question"
+
+
+def test_live_text_is_not_attempted_when_a_hosted_model_will_transcribe():
+    """It runs on the slow local model, and the answer used to wait for it."""
+    import asyncio
+
+    async def heard_locally(language, routed=True):
+        assistant = _CountingAssistant()
+        assistant.is_hosted = lambda spoken: spoken != "en"
+        session = _session_in_a_pause(assistant, speech_frames=100)
+        if routed:
+            session._routed = asyncio.create_task(asyncio.sleep(0, language))
+            await session._routed
+        return session._heard_locally
+
+    assert asyncio.run(heard_locally("en"))
+    assert not asyncio.run(heard_locally(None))
+    assert not asyncio.run(heard_locally("en", routed=False))

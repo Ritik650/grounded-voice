@@ -1,7 +1,0 @@
-# Used by scripts/deploy.sh, because `gcloud builds submit` cannot name another Dockerfile.
-steps:
-  - name: gcr.io/cloud-builders/docker
-    args: [build, -f, Dockerfile.hosted, -t, "${_IMAGE}", .]
-images: ["${_IMAGE}"]
-options:
-  logging: CLOUD_LOGGING_ONLY

@@ -1,52 +1,47 @@
-# Deploying the public demo
+# Showing it to other people
 
-The demo runs on Google Cloud Run in Mumbai (`asia-south1`), with 0 to 1 instances. Sarvam does the speech and Gemini words the answers. The image has no local speech models, so it is smaller and wakes sooner than the full one.
+There is no permanent live server. There is a recorded demo that is always up, and a script that shares the real app for as long as you need it.
 
-## Once, by the account owner
+## The recorded demo
 
-Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), then:
+<https://ritik650.github.io/grounded-voice/> is the app's own page, playing back what the real server sent, at the speed it sent it. It needs no server and no keys.
 
-```bash
-gcloud auth login
-gcloud projects create YOUR_PROJECT_ID          # any unused name, for example grounded-voice-1234
-gcloud config set project YOUR_PROJECT_ID
-
-gcloud billing accounts list                    # copy the ACCOUNT_ID
-gcloud billing projects link YOUR_PROJECT_ID --billing-account=ACCOUNT_ID
-
-gcloud services enable billingbudgets.googleapis.com
-gcloud billing budgets create --billing-account=ACCOUNT_ID --display-name="Grounded Voice" \
-  --budget-amount=100INR --filter-projects=projects/YOUR_PROJECT_ID \
-  --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0
-```
-
-`100INR` works only if the billing account is in rupees. **A budget sends an email. It does not stop spending.**
-
-## Each deployment
+- **Publish:** merging to `main` publishes it, through [demo.yml](../.github/workflows/demo.yml).
+- **Try it locally:** `bash scripts/build_demo.sh _site`, then `python -m http.server -d _site`.
+- **Record it again** after a change to the answers, the voice or the timing. Start the app with `LLM_BACKEND=gemini`, `ASR_ENGINE=sarvam` and `TTS_ENGINE=sarvam`, leave the computer alone, and run:
 
 ```bash
-bash scripts/deploy.sh          # build and deploy
-bash scripts/deploy.sh keys     # the same, after changing a key in .env
+python scripts/record_demo.py --url ws://127.0.0.1:8000/ws
+python scripts/record_demo.py --url ws://127.0.0.1:8000/ws --only hi-f29    # one question
 ```
 
-The script reads the two keys from `.env` and stores them in Secret Manager. They are not in the image or in any command line.
+The 8 questions are examples that work. If one is misheard or answered wrongly, change its wording and record it again. The recorder asks them aloud and presses every button their answers show. That takes about 15 minutes and around 40 Gemini requests. `pytest tests/test_demo.py` checks that no button is a dead end and that the site is under 10 MB.
 
-## What limits the cost
+## The real app, for an interview
 
-| Limit | Value | Set by |
-|---|---|---|
-| Questions per visitor per day | 30 | `QUESTIONS_PER_VISITOR` |
-| Questions per day, everyone together | 150 | `QUESTIONS_PER_DAY` |
-| Instances | 0 to 1 | `--max-instances` |
-| A connection with no questions | closed after 5 minutes | `IDLE_CLOSE_S` |
+```powershell
+winget install Cloudflare.cloudflared      # once
+powershell -ExecutionPolicy Bypass -File scripts\share_live.ps1
+```
 
-- Days change at midnight in India. The counts are a small file in a Cloud Storage bucket, so they survive the server going to sleep. Visitors are stored as daily hashes, not addresses.
-- People behind one address, such as an office or a mobile network, share one visitor limit.
-- An open page keeps the instance running, and Cloud Run bills it as active. The page disconnects after three quiet minutes. The free tier covers about 50 hours a month at one CPU.
-- Someone determined could keep reconnecting. One instance running all day costs roughly 2 to 3 US dollars.
+It starts the app on your computer, opens a free Cloudflare tunnel and prints an `https` link that works on any phone or laptop. Press Enter to stop both. The link is different every time.
 
-## Taking it down
+- **Limits:** 30 questions a day for each visitor and 150 in all. Change them with `-PerVisitor` and `-PerDay`. People behind one address, such as an office, share one visitor limit.
+- **Your computer does the work,** so keep it awake and plugged in.
+- **Anyone with the link can use it,** and so can spend your Sarvam credit up to the limits.
+- Visitors see a notice that their voice, text and photos go to Sarvam and Google.
+
+## Hosting it yourself
+
+[Dockerfile.hosted](../Dockerfile.hosted) builds a 0.9 GB image in which Sarvam does all the speech, so there is no Whisper or Piper. It is not deployed anywhere.
 
 ```bash
-gcloud run services delete grounded-voice --region=asia-south1
+docker build -f Dockerfile.hosted -t grounded-voice:hosted .
+docker run -p 8080:8080 --env-file .env -e QUESTIONS_PER_VISITOR=30 -e QUESTIONS_PER_DAY=150 grounded-voice:hosted
 ```
+
+- **Give it 1 GB of memory and a whole CPU.** It is then ready about 11 s after it starts.
+- **Render's free plan is too small** (512 MB, 0.1 CPU). At 512 MB it ran out of memory while starting. With more memory and 0.1 CPU, it took over two minutes to be ready and a median of 12 s to answer (5 questions).
+- The page is served while the models load. `/health` returns 503 until they are ready.
+- Question counts are kept in the file at `QUESTION_COUNTS_PATH`. Put it on a volume if they should survive a restart.
+- The limits trust the last address in `X-Forwarded-For`, which must be the one your proxy adds.

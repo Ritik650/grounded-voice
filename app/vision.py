@@ -15,11 +15,13 @@ import io
 import json
 import logging
 import re
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 
 from .config import settings
 from .language import device_name, phrase
+from .llm import GEMINI_HTTP_TIMEOUT_MS, turn_started, within_limits
 from .manuals import ManualGraph
 
 log = logging.getLogger(__name__)
@@ -42,12 +44,16 @@ class Sighting:
     seen: str  # raw reading, shown to the user so a misread is obvious
 
 
-def read_photo(data: bytes, graph: ManualGraph, language: str = "en") -> Sighting:
+def read_photo(
+    data: bytes, graph: ManualGraph, language: str = "en", started: float | None = None
+) -> Sighting:
+    """`started`: when the turn began, on time.perf_counter's clock."""
     image = _open(data)
     text = scene = ""
     if settings.gemini_api_key:
         try:
-            text, scene = _gemini(image)
+            with turn_started(started or time.perf_counter()):
+                text, scene = _gemini(image)
         except Exception as exc:
             log.warning("Gemini vision failed (%s); using local OCR.", type(exc).__name__)
     if not text and not scene:
@@ -112,13 +118,20 @@ def _gemini(image) -> tuple[str, str]:
     # Held in a variable on purpose: a client nobody refers to is closed before it is used.
     client = genai.Client(
         api_key=settings.gemini_api_key,
-        http_options={"timeout": settings.gemini_timeout_s * 1000},
+        http_options={"timeout": GEMINI_HTTP_TIMEOUT_MS},
     )
-    response = client.models.generate_content(
-        model=settings.gemini_model,
-        contents=[types.Part.from_bytes(data=buffer.getvalue(), mime_type="image/jpeg"), PROMPT],
-        config=types.GenerateContentConfig(response_mime_type="application/json"),
-    )
+
+    def read():
+        yield client.models.generate_content(
+            model=settings.gemini_model,
+            contents=[
+                types.Part.from_bytes(data=buffer.getvalue(), mime_type="image/jpeg"),
+                PROMPT,
+            ],
+            config=types.GenerateContentConfig(response_mime_type="application/json"),
+        )
+
+    response = next(within_limits(read))
     body = json.loads(response.text)
     if isinstance(body, list):  # one entry per device, whatever the prompt says
         body = body[0]

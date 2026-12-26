@@ -10,6 +10,8 @@ data/eval/
 data/samples/*.wav
 data/tmp/
 data/tickets.jsonl
+data/question-counts.json
+_site/
 eval/results/
 
 .env

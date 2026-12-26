@@ -69,7 +69,7 @@ class SarvamClient:
             response.raise_for_status()
             yield from response.iter_bytes()
 
-    def synthesize(self, text: str, language: str) -> np.ndarray:
+    def synthesize(self, text: str, language: str, speaker: str | None = None) -> np.ndarray:
         """int16 mono at TTS_SAMPLE_RATE."""
         import soundfile as sf
 
@@ -79,7 +79,7 @@ class SarvamClient:
                 "text": text[:2500],
                 "language_code": LANGUAGES[language].bcp47,
                 "model": settings.sarvam_tts_model,
-                "speaker": settings.sarvam_speaker,
+                "speaker": speaker or settings.sarvam_speaker,
                 "speech_sample_rate": TTS_SAMPLE_RATE,
             },
         )
