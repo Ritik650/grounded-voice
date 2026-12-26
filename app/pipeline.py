@@ -8,6 +8,7 @@ drive the exact same code path the server does.
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -114,11 +115,12 @@ class VoiceAssistant:
         return self._asr_prompt
 
     def warmup(self) -> None:
+        # Alongside the rest: it only waits for the network.
+        threading.Thread(target=self._warmup_llm, daemon=True).start()
         silence = np.zeros(settings.sample_rate // 2, dtype=np.float32)
         self.asr.transcribe(silence)  # router, plus whichever model it picks
         self.asr.transcribe(silence, language="hi" if "hi" in settings.languages else "en")
         self.tts.warmup()
-        self._warmup_llm()
 
     def _warmup_llm(self) -> None:
         """Open the TLS connection and settle the thinking-budget question up front.

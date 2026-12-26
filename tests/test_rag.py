@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.config import settings
 from app.rag import chunk_document
 
 
@@ -86,3 +87,16 @@ def test_debug_retrieval_reports_an_empty_result(caplog, monkeypatch):
         log_retrieval("something unindexed", [])
 
     assert "nothing retrieved" in caplog.text
+
+
+def test_saved_embeddings_are_reused_until_the_text_changes(kb, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "kb_vectors_path", tmp_path / "vectors.npz")
+    first = kb._embed_passages(["replace the filter"])
+
+    def fail(texts):
+        raise AssertionError("embedded again")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(kb.dense, "embed", fail)
+        assert (kb._embed_passages(["replace the filter"]) == first).all()
+    assert (kb._embed_passages(["replace the drain pump"]) != first).any()

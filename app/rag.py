@@ -22,6 +22,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 from qdrant_client import QdrantClient, models
 
 from .config import settings
@@ -142,11 +143,26 @@ class KnowledgeBase:
             },
         )
 
+    def _embed_passages(self, texts: list[str]) -> np.ndarray:
+        """Embedding the manuals takes 15 s on one CPU, so the demo image does it once, when
+        it is built. A changed manual or model changes the key, and they are embedded again."""
+        passages = [self._passage_prefix + t for t in texts]
+        path = settings.kb_vectors_path
+        key = hashlib.sha256("\0".join([settings.embed_model, *passages]).encode()).hexdigest()
+        if path and path.exists():
+            with np.load(path) as saved:
+                if saved["key"] == key:
+                    return saved["vectors"]
+        vectors = np.array(list(self.dense.embed(passages)))
+        if path:
+            np.savez(path, key=key, vectors=vectors)
+        return vectors
+
     def ingest_texts(self, chunks: list[Chunk]) -> int:
         if not chunks:
             return 0
         texts = [c.text for c in chunks]
-        dense_vecs = list(self.dense.embed([self._passage_prefix + t for t in texts]))
+        dense_vecs = self._embed_passages(texts)
         sparse_vecs = list(self.sparse.embed(texts))
 
         points = [

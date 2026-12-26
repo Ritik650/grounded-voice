@@ -33,5 +33,9 @@ COPY frontend/ frontend/
 COPY data/kb/ data/kb/
 RUN python -m compileall -q app
 
+# The manuals are embedded here once, which takes 15 s off every cold start.
+ENV KB_VECTORS_PATH=/models/kb-vectors.npz
+RUN python -c "from app.rag import KnowledgeBase; KnowledgeBase().ingest_directory()"
+
 # One worker: the question limits and the models live in one process. Cloud Run sets PORT.
 CMD ["sh", "-c", "exec uvicorn app.server:app --host 0.0.0.0 --port ${PORT:-8080} --workers 1"]

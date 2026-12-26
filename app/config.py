@@ -156,6 +156,8 @@ class Settings(BaseSettings):
     # --- Paths ---------------------------------------------------------------
     models_dir: Path = MODELS_DIR
     kb_dir: Path = DATA_DIR / "kb"
+    # Where to keep the manuals' embeddings between starts; None embeds them every time.
+    kb_vectors_path: Path | None = None
     samples_dir: Path = DATA_DIR / "samples"
 
     @property

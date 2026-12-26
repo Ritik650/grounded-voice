@@ -7,9 +7,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Git Bash on Windows: use the Windows launcher, and leave paths such as /counts alone.
+if command -v cygpath >/dev/null; then
+  export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
+  PATH="$PATH:$(cygpath "$LOCALAPPDATA")/Google/Cloud SDK/google-cloud-sdk/bin"
+  gcloud() { gcloud.cmd "$@"; }
+fi
+
 REGION=asia-south1
 SERVICE=grounded-voice
-PROJECT=$(gcloud config get-value project 2>/dev/null)
+PROJECT=$(gcloud config get-value project 2>/dev/null | tr -d "\r")
 [ -n "$PROJECT" ] || { echo "No project. Run: gcloud config set project YOUR_PROJECT"; exit 1; }
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$SERVICE/demo:$(git rev-parse --short HEAD)"
 RUNNER="$SERVICE-run@$PROJECT.iam.gserviceaccount.com"
