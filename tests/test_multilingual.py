@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 
 import numpy as np
 import pytest
@@ -9,7 +10,7 @@ import pytest
 from app import llm
 from app.asr import ASR, RoutedASR, SarvamASR, Transcript
 from app.audio import wav_bytes
-from app.config import settings
+from app.config import model_source, settings
 from app.language import PHRASES, detect_text_language, phrase
 from app.tts import TTS, SarvamEngine
 
@@ -149,16 +150,32 @@ def test_only_hindi_takes_the_fine_tuned_model(monkeypatch, detected, expected):
     assert asr.transcribe(np.zeros(16_000, np.float32), language="hi").text == "tuned"
 
 
-def test_without_the_fine_tuned_model_the_app_still_starts(monkeypatch, tmp_path):
-    monkeypatch.setattr(ASR, "__init__", lambda self, *a, **kw: setattr(self, "model_size", "x"))
+def test_without_the_fine_tuned_model_the_app_still_starts(monkeypatch):
+    def load(self, name=None, *args, **kwargs):
+        self.model_size = name or "small"
+        if name and "whisper-small-hi" in name and offline:
+            raise ConnectionError("no internet, and it was never downloaded")
+
+    monkeypatch.setattr(ASR, "__init__", load)
     monkeypatch.setattr(ASR, "multilingual", True)
     monkeypatch.setattr(RoutedASR, "device", "cpu", raising=False)
     monkeypatch.setattr(RoutedASR, "compute_type", "int8", raising=False)
-    monkeypatch.setattr(settings, "asr_hindi_model", str(tmp_path / "missing"))
+    offline = True
     assert RoutedASR().hindi is None
-    (tmp_path / "model.bin").write_bytes(b"")
-    monkeypatch.setattr(settings, "asr_hindi_model", str(tmp_path))
-    assert RoutedASR().hindi is not None
+    offline = False
+    assert RoutedASR().hindi.model_size == settings.asr_hindi_model
+    monkeypatch.setattr(settings, "asr_hindi_model", "")
+    assert RoutedASR().hindi is None
+
+
+def test_the_hindi_model_is_pinned_to_one_commit(tmp_path):
+    default = type(settings).model_fields["asr_hindi_model"].default
+    repo, revision = model_source(default)
+    assert repo == "Ritik1825/whisper-small-hi" and re.fullmatch("[0-9a-f]{40}", revision)
+    assert model_source("small") == ("small", None)
+    folder = tmp_path / "me@home"
+    folder.mkdir()
+    assert model_source(str(folder)) == (str(folder), None)
 
 
 def test_confident_english_never_leaves_the_machine(monkeypatch):

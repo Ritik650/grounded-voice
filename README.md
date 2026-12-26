@@ -134,9 +134,9 @@ Whisper `small`, fine-tuned with LoRA on the FLEURS Hindi training split (2,115 
 
 The "before" figure is higher here than in the app because plain decoding lets the old model repeat itself. On one 13-word sentence it wrote 148 words. The fixed language makes no difference: the app also detected Hindi on all 100 clips.
 
-The model is not in this repository or in the Docker image. Without it, `small` does Hindi as before. To make it, run [training/whisper_hindi_lora.ipynb](training/whisper_hindi_lora.ipynb) on Kaggle, then `python training/merge_hindi.py whisper-hindi-lora.zip`.
+**The model downloads by itself** (245 MB) the first time the app starts, like the other models, and it is in the Docker image. It is public on Hugging Face: [Ritik1825/whisper-small-hi](https://huggingface.co/Ritik1825/whisper-small-hi). The app is pinned to one published commit, so a later upload cannot change what it hears. If the download fails, `small` does Hindi and the app still starts. To make the model yourself, run [training/whisper_hindi_lora.ipynb](training/whisper_hindi_lora.ipynb) on Kaggle, then `python training/merge_hindi.py whisper-hindi-lora.zip`, and set `ASR_HINDI_MODEL=models/whisper-small-hi`.
 
-Reports: [Kaggle](eval/reports/kaggle-whisper-small-hi.json), [training log](eval/reports/kaggle-training-log.jsonl), [FLEURS](eval/reports/fleurs-small-hi.json), spoken questions [before](eval/reports/spoken-hindi-small.json) and [after](eval/reports/spoken-hindi-finetuned.json), recorded codes [before](eval/reports/recorded-codes-small.json) and [after](eval/reports/recorded-codes-finetuned.json). The recordings themselves are not published. Reproduce: `python -m eval.multilingual_wer --model models/whisper-small-hi --languages hi` and `python -m eval.spoken_codes`.
+Reports: [Kaggle](eval/reports/kaggle-whisper-small-hi.json), [training log](eval/reports/kaggle-training-log.jsonl), [FLEURS](eval/reports/fleurs-small-hi.json), spoken questions [before](eval/reports/spoken-hindi-small.json) and [after](eval/reports/spoken-hindi-finetuned.json), recorded codes [before](eval/reports/recorded-codes-small.json) and [after](eval/reports/recorded-codes-finetuned.json). The recordings themselves are not published. Reproduce: `python -m eval.multilingual_wer --model Ritik1825/whisper-small-hi --languages hi` and `python -m eval.spoken_codes`.
 
 ### English on two datasets
 
@@ -293,7 +293,7 @@ The numbers for the first, English-only version are in [docs/original-build.md](
 ```bash
 python -m venv .venv && .venv/Scripts/activate      # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-python scripts/download_models.py                    # every model, ~1.8 GB
+python scripts/download_models.py                    # every model, ~2 GB
 uvicorn app.server:app --port 8000
 ```
 
@@ -307,7 +307,7 @@ Docker:
 docker compose up --build        # app on :8000, Qdrant on :6333
 ```
 
-Every model is baked into the image. The image is 3.8 GB on disk and 1.4 GB to download. It has been tested in Chrome with spoken English and Hindi and a photo, both offline and with the hosted services. Add `LLM_BACKEND=gemini`, `ASR_ENGINE=sarvam`, `TTS_ENGINE=sarvam` and the two keys to `.env` for the hosted setup.
+Every model is baked into the image. The image was 3.8 GB on disk and 1.4 GB to download before the Hindi model added about 0.25 GB. It has been tested in Chrome with spoken English and Hindi and a photo, both offline and with the hosted services. Add `LLM_BACKEND=gemini`, `ASR_ENGINE=sarvam`, `TTS_ENGINE=sarvam` and the two keys to `.env` for the hosted setup.
 
 ### Sharing it
 
@@ -337,7 +337,7 @@ Everything is in [app/config.py](app/config.py) and overridable by environment v
 |---|---|---|
 | `LLM_BACKEND` | `extractive` | `extractive` \| `gemini` \| `ollama` |
 | `ASR_MODEL_SIZE` | `small` | must be multilingual; see the WER table |
-| `ASR_HINDI_MODEL` | `models/whisper-small-hi` | the fine-tuned model for offline Hindi, used if the folder exists; empty disables it |
+| `ASR_HINDI_MODEL` | `Ritik1825/whisper-small-hi@343c596...` | the fine-tuned model for offline Hindi, as `owner/model@commit` or a folder; empty disables it |
 | `ASR_ROUTER_THRESHOLD` | `0.995` | how sure `tiny` must be before the English-only model is used |
 | `ASR_ENGLISH_MODEL` | `base.en` | fast path for confident English; empty disables it |
 | `ASR_ENGINE`, `TTS_ENGINE` | `whisper`, `auto` | `sarvam` uses the hosted models for Hindi and Tamil (needs `SARVAM_API_KEY`); confident English stays local |
@@ -457,7 +457,7 @@ Every fault and every repair step carries the page of the official manual it cam
 ## Testing
 
 ```bash
-pytest tests/ -v          # 375 tests, a few minutes
+pytest tests/ -v          # 376 tests, a few minutes
 ruff check app eval tests scripts
 ```
 

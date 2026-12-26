@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from .audio import load_audio
-from .config import settings
+from .config import model_source, settings
 from .language import detect_text_language
 
 try:
@@ -108,8 +108,10 @@ class ASR:
         self.compute_type = compute_type or settings.asr_compute_type
         if self.device == "cuda":
             _expose_cuda_libraries()
+        source, revision = model_source(self.model_size)
         self.model = _CachingWhisper(
-            self.model_size,
+            source,
+            revision=revision,
             device=self.device,
             compute_type=self.compute_type,
             num_workers=1,
@@ -237,10 +239,14 @@ class RoutedASR(ASR):
             )
             self.router = ASR(settings.asr_router_model, self.device, self.compute_type)
         if settings.asr_hindi_model and self.multilingual and "hi" in settings.languages:
-            if (Path(settings.asr_hindi_model) / "model.bin").exists():
+            try:  # it is downloaded on the first start
                 self.hindi = ASR(settings.asr_hindi_model, self.device, self.compute_type)
-            else:
-                log.info("No fine-tuned Hindi model; using %s for Hindi.", self.model_size)
+            except Exception as exc:
+                log.warning(
+                    "The Hindi model could not be loaded (%s); using %s for Hindi.",
+                    type(exc).__name__,
+                    self.model_size,
+                )
 
     def route(self, audio: np.ndarray) -> str | None:
         if not self.router or audio.size < settings.sample_rate // 10:

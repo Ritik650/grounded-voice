@@ -3,7 +3,8 @@
     pip install torch transformers peft ctranslate2      # in an environment of its own
     python training/merge_hindi.py whisper-hindi-lora.zip
 
-Writes models/whisper-small-hi (int8, about 250 MB). The app picks it up on its next start.
+Writes models/whisper-small-hi (int8, about 250 MB). The app downloads the published copy; to use
+this one instead, set ASR_HINDI_MODEL=models/whisper-small-hi.
 It needs about 2 GB of free disk space and 2 GB of memory while it runs. The app itself
 needs none of these packages.
 """
