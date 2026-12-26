@@ -45,7 +45,7 @@ FLEURS Hindi test split. Lower is better, brackets are 95% bootstrap intervals, 
 - **Always set `language="hi"`.** Fine-tuning damaged language detection: the model takes 54 of 100 Tamil clips for another language. Use another model to detect the language.
 - **Hindi only.** On Tamil it is much worse than the base model.
 - **About one word in four is still wrong.**
-- **Short codes are unreliable.** Error codes such as E7 are often written as one Hindi word (ईसात), and F60 has come out as F6. Confirm a code before acting on it.
+- **Short codes are unreliable.** In 20 recorded questions from one speaker, with the assistant's own rules for reading codes, 14 of 20 error codes came out right and 2 wrong codes appeared (the base model: 1 and 0). Codes such as E7 are often written as one Hindi word (ईसात), and F60 has come out as F6. Confirm a code before acting on it.
 - **It was trained and tested on read speech** in clean recordings. It has not been tested on noisy rooms, phone calls, strong regional accents or Hindi mixed with much English.
 - Like every Whisper model, it can invent words in silence.
 

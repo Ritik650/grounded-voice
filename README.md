@@ -108,16 +108,20 @@ Whisper `small`, fine-tuned with LoRA on the FLEURS Hindi training split (2,115 
 | FLEURS, word error rate | 65.6% [58.4, 74.2] | **27.0%** [24.1, 30.2] |
 | FLEURS, character error rate | 30.6% [25.8, 36.5] | **10.9%** [8.6, 13.6] |
 | Spoken questions, word error rate | 38.5% [31.1, 47.9] | 30.4% [22.6, 38.6] |
+| **Fault codes right / wrong, 20 new questions in a real voice** | 1 / 0 | **14 / 2** |
+| The same recordings, word error rate | 127.4% [83.2, 191.2] | 38.9% [30.1, 49.0] |
 | Decode time per question, median | **3.8 s** | 6.2 s |
 | Memory of all the speech models | **0.6 GB** | 0.9 GB |
 | Live app: you stop talking, then the answer, median | **5.5 s** (4.4-6.8) | 6.3 s (5.7-7.7) |
 
-- **There is no fair score for fault codes yet.** The fine-tuned model usually hears a code but joins it up ("ईसात" for E7), so [app/quantities.py](app/quantities.py) now reads joined codes too. It also reads codes said with English numbers ("एफ ट्वेंटी सिक्स" for F26), a spoken zero ("एफ ओ फाइव" for F05) and UA. With that it gets 8 of these 10 right and 1 wrong, and `small` gets 1 right. But the rule was written from these same ten codes, so 8 of 10 only says that it does what it was written for. The score will come from 20 new questions about the other codes, in a real voice: `python -m eval.record_codes`, then `python -m eval.spoken_codes --recorded`.
+- **Fault codes: 14 of 20 right, 2 wrong, in a real voice.** `small` got 1 right and 0 wrong. One person read 20 new questions into a laptop microphone, using the 19 codes the older questions do not. The rules that read codes ([app/quantities.py](app/quantities.py)) were frozen before the first recording was heard and have not changed since.
+- **What went wrong in those 20.** F03 was written "f 0,3" and read as F0, which is in no manual, so the assistant says it does not know. "एसी" in one question was heard as A6, next to a correct E6. A1, E1, E8, U2 and F29 were not recognised as codes. With 20 questions and one speaker, take 14 of 20 as a rough figure: the 95% interval is 48-85%.
+- **The older ten codes are not a score.** The fine-tuned model usually hears a code but joins it up ("ईसात" for E7), so joined codes are read too, and so are English numbers ("एफ ट्वेंटी सिक्स" for F26). The first of those rules were written from these ten synthetic-voice codes, on which it now gets 8 right and 1 wrong.
 - **The rule does not touch ordinary text.** It changed nothing in the 418 FLEURS test sentences, in what either model wrote for them, in the 2,780 lines of the three FLEURS transcript files, or in a list of 7,047 Hindi words and word pieces.
 - **F60 is sometimes heard as F6.** The washer has both F06 and F60, so a spoken F6 is now answered with "Do you mean F06, blocked drum?". After a no it offers F60. It does not ask you to say the code again, because it would be misheard again. Both codes are also buttons. A typed F6 still means F06.
 - **It is slower because two models listen.** Fine-tuning damaged the model's sense of language: it takes 54 of 100 Tamil clips for another language. So `small` still decides the language, and then the fine-tuned model starts again from the audio.
 - On Windows each speech model also sets aside about 2 GB of swap space that it does not use.
-- The 20 questions are read by a synthetic voice, and FLEURS is read speech from clean recordings. Neither is a technician next to a running machine.
+- Except for the recorded codes, the spoken questions are read by a synthetic voice, and FLEURS is read speech from clean recordings. Neither is a technician next to a running machine.
 
 **On Kaggle.** The notebook compares the two models with plain greedy decoding, half precision and the language fixed to Hindi. These numbers are not comparable with the app's.
 
@@ -132,7 +136,7 @@ The "before" figure is higher here than in the app because plain decoding lets t
 
 The model is not in this repository or in the Docker image. Without it, `small` does Hindi as before. To make it, run [training/whisper_hindi_lora.ipynb](training/whisper_hindi_lora.ipynb) on Kaggle, then `python training/merge_hindi.py whisper-hindi-lora.zip`.
 
-Reports: [Kaggle](eval/reports/kaggle-whisper-small-hi.json), [training log](eval/reports/kaggle-training-log.jsonl), [FLEURS](eval/reports/fleurs-small-hi.json), spoken questions [before](eval/reports/spoken-hindi-small.json) and [after](eval/reports/spoken-hindi-finetuned.json). Reproduce: `python -m eval.multilingual_wer --model models/whisper-small-hi --languages hi` and `python -m eval.spoken_codes`.
+Reports: [Kaggle](eval/reports/kaggle-whisper-small-hi.json), [training log](eval/reports/kaggle-training-log.jsonl), [FLEURS](eval/reports/fleurs-small-hi.json), spoken questions [before](eval/reports/spoken-hindi-small.json) and [after](eval/reports/spoken-hindi-finetuned.json), recorded codes [before](eval/reports/recorded-codes-small.json) and [after](eval/reports/recorded-codes-finetuned.json). The recordings themselves are not published. Reproduce: `python -m eval.multilingual_wer --model models/whisper-small-hi --languages hi` and `python -m eval.spoken_codes`.
 
 ### English on two datasets
 
@@ -465,7 +469,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) lints, runs the suite,
 
 ## Limitations
 
-- **Hindi and Tamil need the hosted services.** Offline Hindi gets about one word in four wrong with the fine-tuned model (27.0% WER; 65.6% without it) and can mishear a fault code. Offline Tamil gets most words wrong (80.6%). Offline answers are the manual's English text after a short notice. Machine-translated repair steps were removed because they were sometimes wrong, and the translation model's licence was non-commercial.
+- **Hindi and Tamil need the hosted services.** Offline Hindi gets about one word in four wrong with the fine-tuned model (27.0% WER; 65.6% without it) and misses or mishears about 3 fault codes in 10. Offline Tamil gets most words wrong (80.6%). Offline answers are the manual's English text after a short notice. Machine-translated repair steps were removed because they were sometimes wrong, and the translation model's licence was non-commercial.
 - **The default answer backend is extractive**, with the lexical failure mode shown above. Use Gemini or Ollama for answer quality.
 - **For Hindi and Tamil the self-check covers only codes, and numbers written as digits.** A wrongly worded sentence, or a quantity written in words, can get through.
 - **Photos have not been tested on real devices**, only on rendered labels.
