@@ -1,0 +1,56 @@
+{
+  "dataset": "FLEURS test",
+  "model": "whisper-small-hi (openai/whisper-small + training/whisper_hindi_lora.ipynb)",
+  "device": "cuda",
+  "compute_type": "int8_float16",
+  "results": [
+    {
+      "language": "hi",
+      "n": 100,
+      "audio_minutes": 20.3,
+      "wer": 0.27,
+      "wer_ci95": [
+        0.2409,
+        0.3018
+      ],
+      "cer": 0.109,
+      "cer_ci95": [
+        0.0862,
+        0.1364
+      ],
+      "language_id_accuracy": 1.0
+    },
+    {
+      "language": "en",
+      "n": 100,
+      "audio_minutes": 15.9,
+      "wer": 0.1072,
+      "wer_ci95": [
+        0.0877,
+        0.1282
+      ],
+      "cer": 0.0483,
+      "cer_ci95": [
+        0.0379,
+        0.0597
+      ],
+      "language_id_accuracy": 1.0
+    },
+    {
+      "language": "ta",
+      "n": 100,
+      "audio_minutes": 23.0,
+      "wer": 1.4292,
+      "wer_ci95": [
+        1.3191,
+        1.5662
+      ],
+      "cer": 0.9452,
+      "cer_ci95": [
+        0.9092,
+        0.9941
+      ],
+      "language_id_accuracy": 0.46
+    }
+  ]
+}

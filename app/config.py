@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # 4.6). Do not go lower. At 12 s real voices sent it into repetition loops (WER 16), which
     # synthesised speech did not show.
     asr_english_window_s: int = 20
+    # Whisper small fine-tuned on Hindi (training/). Not in git: training/merge_hindi.py makes
+    # it. Without the folder, or with "", the multilingual model does Hindi as well.
+    asr_hindi_model: str = str(MODELS_DIR / "whisper-small-hi")
     asr_threads: int = 0  # 0: half the logical cores, at most 8
     asr_device: str = "cpu"
     asr_compute_type: str = "int8"

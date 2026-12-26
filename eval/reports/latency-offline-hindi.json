@@ -1,0 +1,1280 @@
+{
+ "before": {
+  "endpoint_to_sound": {
+   "median": 4856,
+   "min": 3747,
+   "max": 6204,
+   "n": 20
+  },
+  "endpoint_to_answer": {
+   "median": 4856,
+   "min": 3747,
+   "max": 6204,
+   "n": 20
+  },
+  "silence_to_sound": {
+   "median": 5460,
+   "min": 4354,
+   "max": 6778,
+   "n": 20
+  },
+  "silence_to_answer": {
+   "median": 5460,
+   "min": 4354,
+   "max": 6778,
+   "n": 20
+  },
+  "stages": {
+   "asr_wait": {
+    "median": 4207,
+    "min": 3275,
+    "max": 5910,
+    "n": 20
+   },
+   "preprocess": {
+    "median": 4,
+    "min": 2,
+    "max": 33,
+    "n": 20
+   },
+   "asr": {
+    "median": 4195,
+    "min": 3470,
+    "max": 4778,
+    "n": 20
+   },
+   "retrieval": {
+    "median": 46,
+    "min": 3,
+    "max": 74,
+    "n": 20
+   },
+   "llm": {
+    "median": 0,
+    "min": 0,
+    "max": 0,
+    "n": 20
+   },
+   "tts_total": {
+    "median": 566,
+    "min": 418,
+    "max": 2253,
+    "n": 20
+   },
+   "tts_first_chunk": {
+    "median": 4855,
+    "min": 3746,
+    "max": 6202,
+    "n": 20
+   },
+   "first_sound": {
+    "median": 4855,
+    "min": 3746,
+    "max": 6202,
+    "n": 20
+   },
+   "end_to_end_first_audio": {
+    "median": 4855,
+    "min": 3746,
+    "max": 6202,
+    "n": 20
+   }
+  },
+  "turns": [
+   {
+    "question": "डाइकिन एसी पर E7 एरर का क्या मतलब है?",
+    "reply": [
+     "माफ़ कीजिए, मैं ठीक से सुन नहीं पाया।",
+     "क्या आप दोबारा बोलेंगे?"
+    ],
+    "endpoint_at": 4580.278099998395,
+    "heard": "दाएकिन एसी पर एचात एरर का क्या मतलब है?",
+    "language": "hi",
+    "sound_at": 10783.964499998547,
+    "answer_at": 10783.964499998547,
+    "timings": {
+     "asr_wait": 5910.1,
+     "preprocess": 33.3,
+     "asr": 4409.6,
+     "retrieval": 25.5,
+     "llm": 0.3,
+     "tts_total": 447.6,
+     "tts_first_chunk": 6202.5,
+     "first_sound": 6202.5,
+     "end_to_end_first_audio": 6202.5
+    },
+    "endpoint_to_sound": 6204,
+    "silence_to_sound": 6778,
+    "endpoint_to_answer": 6204,
+    "silence_to_answer": 6778
+   },
+   {
+    "question": "वॉशिंग मशीन से पानी नहीं निकल रहा है",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "F01, no water detected entering the washer.",
+     "After about 9 minutes the washing machine has not detected water coming in.",
+     "First, make sure the water faucet is fully open and the inlet hoses are not frozen."
+    ],
+    "endpoint_at": 4013.833599998179,
+    "heard": "वाशिन्द मशीन से पानी नहीं लिकल रहा है",
+    "language": "hi",
+    "sound_at": 7875.827299998491,
+    "answer_at": 7875.827299998491,
+    "timings": {
+     "asr_wait": 3275.3,
+     "preprocess": 2.6,
+     "asr": 3692.5,
+     "retrieval": 44.2,
+     "llm": 0.1,
+     "tts_total": 2202.9,
+     "tts_first_chunk": 3861.1,
+     "first_sound": 3861.1,
+     "end_to_end_first_audio": 3861.1
+    },
+    "endpoint_to_sound": 3862,
+    "silence_to_sound": 4448,
+    "endpoint_to_answer": 3862,
+    "silence_to_answer": 4448
+   },
+   {
+    "question": "राउटर की इंटरनेट लाइट नारंगी है",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "Nothing is connected to the router's internet port.",
+     "First, connect the modem to the router's internet port with an Ethernet cable."
+    ],
+    "endpoint_at": 3470.976200002042,
+    "heard": "रूटर की अंटरनेट लाइत नारंगी है",
+    "language": "hi",
+    "sound_at": 8903.961700001673,
+    "answer_at": 8903.961700001673,
+    "timings": {
+     "asr_wait": 4867.0,
+     "preprocess": 2.6,
+     "asr": 4777.9,
+     "retrieval": 53.8,
+     "llm": 0.1,
+     "tts_total": 1759.4,
+     "tts_first_chunk": 5432.0,
+     "first_sound": 5432.0,
+     "end_to_end_first_audio": 5432.0
+    },
+    "endpoint_to_sound": 5433,
+    "silence_to_sound": 6033,
+    "endpoint_to_answer": 5433,
+    "silence_to_answer": 6033
+   },
+   {
+    "question": "मैं अपना वाईफाई पासवर्ड भूल गया हूँ",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3755.1586000008683,
+    "heard": "मैं अपना वाईपाई पास वर्ट बूल गया हूं",
+    "language": "hi",
+    "sound_at": 8813.826999998128,
+    "answer_at": 8813.826999998128,
+    "timings": {
+     "asr_wait": 4474.8,
+     "preprocess": 4.3,
+     "asr": 4368.2,
+     "retrieval": 48.0,
+     "llm": 0.0,
+     "tts_total": 538.6,
+     "tts_first_chunk": 5057.5,
+     "first_sound": 5057.5,
+     "end_to_end_first_audio": 5057.5
+    },
+    "endpoint_to_sound": 5059,
+    "silence_to_sound": 5645,
+    "endpoint_to_answer": 5059,
+    "silence_to_answer": 5645
+   },
+   {
+    "question": "एसी के इनडोर यूनिट पर बर्फ जम रही है",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3624.6443999989424,
+    "heard": "अजी के अईन्दोर उनिट पर बरफ जम रही है.",
+    "language": "hi",
+    "sound_at": 8573.367599998164,
+    "answer_at": 8573.367599998164,
+    "timings": {
+     "asr_wait": 4322.6,
+     "preprocess": 4.6,
+     "asr": 4271.4,
+     "retrieval": 52.8,
+     "llm": 0.0,
+     "tts_total": 572.9,
+     "tts_first_chunk": 4947.9,
+     "first_sound": 4947.9,
+     "end_to_end_first_audio": 4947.9
+    },
+    "endpoint_to_sound": 4949,
+    "silence_to_sound": 5532,
+    "endpoint_to_answer": 4949,
+    "silence_to_answer": 5532
+   },
+   {
+    "question": "वॉशिंग मशीन का दरवाज़ा नहीं खुल रहा है",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3979.393199999322,
+    "heard": "वाशेंग मशीन का दर्वाजा नहीं, खुल रहा है",
+    "language": "hi",
+    "sound_at": 9050.795499999367,
+    "answer_at": 9050.795499999367,
+    "timings": {
+     "asr_wait": 4466.8,
+     "preprocess": 5.1,
+     "asr": 4420.4,
+     "retrieval": 42.5,
+     "llm": 0.0,
+     "tts_total": 559.4,
+     "tts_first_chunk": 5070.5,
+     "first_sound": 5070.5,
+     "end_to_end_first_audio": 5070.5
+    },
+    "endpoint_to_sound": 5071,
+    "silence_to_sound": 5659,
+    "endpoint_to_answer": 5071,
+    "silence_to_answer": 5659
+   },
+   {
+    "question": "वॉशिंग मशीन में बहुत ज़्यादा झाग बन रहा है",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "F01, no water detected entering the washer.",
+     "After about 9 minutes the washing machine has not detected water coming in.",
+     "First, make sure the water faucet is fully open and the inlet hoses are not frozen."
+    ],
+    "endpoint_at": 4135.439000001497,
+    "heard": "वाशिंग मशीन में बहुत जाएद जाग बन रहा है.",
+    "language": "hi",
+    "sound_at": 8725.99210000044,
+    "answer_at": 8725.99210000044,
+    "timings": {
+     "asr_wait": 3940.7,
+     "preprocess": 5.6,
+     "asr": 4343.2,
+     "retrieval": 59.1,
+     "llm": 0.1,
+     "tts_total": 2253.0,
+     "tts_first_chunk": 4586.6,
+     "first_sound": 4586.7,
+     "end_to_end_first_audio": 4586.7
+    },
+    "endpoint_to_sound": 4591,
+    "silence_to_sound": 5177,
+    "endpoint_to_answer": 4591,
+    "silence_to_answer": 5177
+   },
+   {
+    "question": "एसी में U4 एरर आ रहा है, क्या करूँ?",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "U4, communication error between indoor and outdoor units.",
+     "The indoor unit is not receiving valid data from the outdoor unit.",
+     "First, measure the supply voltage.",
+     "It must stay within 10 percent of the rated value."
+    ],
+    "endpoint_at": 4014.3809000001056,
+    "heard": "अजी में U4 एरर आरहा है क्या करूं?",
+    "language": "hi",
+    "sound_at": 8054.998600000545,
+    "answer_at": 8054.998600000545,
+    "timings": {
+     "asr_wait": 3808.5,
+     "preprocess": 3.8,
+     "asr": 4221.1,
+     "retrieval": 4.1,
+     "llm": 0.1,
+     "tts_total": 1719.1,
+     "tts_first_chunk": 4040.0,
+     "first_sound": 4040.0,
+     "end_to_end_first_audio": 4040.0
+    },
+    "endpoint_to_sound": 4041,
+    "silence_to_sound": 4650,
+    "endpoint_to_answer": 4041,
+    "silence_to_answer": 4650
+   },
+   {
+    "question": "वॉशर पर F36 दिख रहा है",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3302.6759999993374,
+    "heard": "वाशर पर एख चाथटीज तिख्रहा है",
+    "language": "hi",
+    "sound_at": 8355.321099999856,
+    "answer_at": 8355.321099999856,
+    "timings": {
+     "asr_wait": 4354.5,
+     "preprocess": 2.6,
+     "asr": 4262.6,
+     "retrieval": 73.7,
+     "llm": 0.0,
+     "tts_total": 613.3,
+     "tts_first_chunk": 5051.4,
+     "first_sound": 5051.4,
+     "end_to_end_first_audio": 5051.4
+    },
+    "endpoint_to_sound": 5053,
+    "silence_to_sound": 5656,
+    "endpoint_to_answer": 5053,
+    "silence_to_answer": 5656
+   },
+   {
+    "question": "राउटर को फ़ैक्टरी रीसेट कैसे करें?",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "A factory reset returns the router to its default settings, so it has to be set up again.",
+     "First, hold the reset button on the back of the router until the power light blinks."
+    ],
+    "endpoint_at": 3369.632599999022,
+    "heard": "रूव्टर को फैक्तरी रीसेट कैसे करें?",
+    "language": "hi",
+    "sound_at": 8314.931100001559,
+    "answer_at": 8314.931100001559,
+    "timings": {
+     "asr_wait": 4425.2,
+     "preprocess": 4.6,
+     "asr": 4337.3,
+     "retrieval": 53.7,
+     "llm": 0.1,
+     "tts_total": 1899.8,
+     "tts_first_chunk": 4944.7,
+     "first_sound": 4944.7,
+     "end_to_end_first_audio": 4944.7
+    },
+    "endpoint_to_sound": 4945,
+    "silence_to_sound": 5522,
+    "endpoint_to_answer": 4945,
+    "silence_to_answer": 5522
+   },
+   {
+    "question": "एसी का कंप्रेसर चालू नहीं हो रहा है",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3333.138699999836,
+    "heard": "अजी का कमप्रसर चालू नहीं हो रहा है",
+    "language": "hi",
+    "sound_at": 8215.475200002402,
+    "answer_at": 8215.475200002402,
+    "timings": {
+     "asr_wait": 4259.5,
+     "preprocess": 2.4,
+     "asr": 4188.8,
+     "retrieval": 49.1,
+     "llm": 0.1,
+     "tts_total": 554.6,
+     "tts_first_chunk": 4881.3,
+     "first_sound": 4881.3,
+     "end_to_end_first_audio": 4881.3
+    },
+    "endpoint_to_sound": 4882,
+    "silence_to_sound": 5480,
+    "endpoint_to_answer": 4882,
+    "silence_to_answer": 5480
+   },
+   {
+    "question": "वॉशिंग मशीन पानी गर्म नहीं कर रही है",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3786.1728000025323,
+    "heard": "वाशिँ मशीन पानिगर्म नहीं कर रही है",
+    "language": "hi",
+    "sound_at": 8503.274200000305,
+    "answer_at": 8503.274200000305,
+    "timings": {
+     "asr_wait": 4078.0,
+     "preprocess": 4.4,
+     "asr": 4030.1,
+     "retrieval": 41.2,
+     "llm": 0.0,
+     "tts_total": 588.0,
+     "tts_first_chunk": 4716.2,
+     "first_sound": 4716.2,
+     "end_to_end_first_audio": 4716.2
+    },
+    "endpoint_to_sound": 4717,
+    "silence_to_sound": 5322,
+    "endpoint_to_answer": 4717,
+    "silence_to_answer": 5322
+   },
+   {
+    "question": "F60 के लिए कौन सा पार्ट चाहिए?",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3372.7111000007426,
+    "heard": "आज साथ के लिए कुँसा पाट चाहिये?",
+    "language": "hi",
+    "sound_at": 8321.312200001557,
+    "answer_at": 8321.312200001557,
+    "timings": {
+     "asr_wait": 4223.0,
+     "preprocess": 2.3,
+     "asr": 4200.4,
+     "retrieval": 46.3,
+     "llm": 0.1,
+     "tts_total": 678.6,
+     "tts_first_chunk": 4947.4,
+     "first_sound": 4947.4,
+     "end_to_end_first_audio": 4947.4
+    },
+    "endpoint_to_sound": 4949,
+    "silence_to_sound": 5536,
+    "endpoint_to_answer": 4949,
+    "silence_to_answer": 5536
+   },
+   {
+    "question": "राउटर की पावर लाइट बंद है",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "The router has no power.",
+     "First, press the power button on the back of the router."
+    ],
+    "endpoint_at": 3178.525000002992,
+    "heard": "राउटर की पावर लाइत बन्द है",
+    "language": "hi",
+    "sound_at": 8054.469500002597,
+    "answer_at": 8054.469500002597,
+    "timings": {
+     "asr_wait": 4167.1,
+     "preprocess": 3.2,
+     "asr": 4163.4,
+     "retrieval": 58.4,
+     "llm": 0.2,
+     "tts_total": 1537.8,
+     "tts_first_chunk": 4874.8,
+     "first_sound": 4874.8,
+     "end_to_end_first_audio": 4874.8
+    },
+    "endpoint_to_sound": 4876,
+    "silence_to_sound": 5482,
+    "endpoint_to_answer": 4876,
+    "silence_to_answer": 5482
+   },
+   {
+    "question": "एरर कोड E7 का क्या मतलब है?",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3343.6435000003257,
+    "heard": "एरर कोड एजात क्या मतलब है?",
+    "language": "hi",
+    "sound_at": 7909.481000002415,
+    "answer_at": 7909.481000002415,
+    "timings": {
+     "asr_wait": 4022.2,
+     "preprocess": 2.3,
+     "asr": 3997.1,
+     "retrieval": 39.3,
+     "llm": 0.0,
+     "tts_total": 496.1,
+     "tts_first_chunk": 4565.0,
+     "first_sound": 4565.0,
+     "end_to_end_first_audio": 4565.0
+    },
+    "endpoint_to_sound": 4566,
+    "silence_to_sound": 5157,
+    "endpoint_to_answer": 4566,
+    "silence_to_answer": 5157
+   },
+   {
+    "question": "एरर कोड U4 का क्या मतलब है?",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3305.4699000022083,
+    "heard": "एरर को दीूचार का क्या मतलव है?",
+    "language": "hi",
+    "sound_at": 8076.930700000958,
+    "answer_at": 8076.930700000958,
+    "timings": {
+     "asr_wait": 4191.3,
+     "preprocess": 2.3,
+     "asr": 4123.5,
+     "retrieval": 45.0,
+     "llm": 0.1,
+     "tts_total": 533.5,
+     "tts_first_chunk": 4770.7,
+     "first_sound": 4770.7,
+     "end_to_end_first_audio": 4770.7
+    },
+    "endpoint_to_sound": 4771,
+    "silence_to_sound": 5376,
+    "endpoint_to_answer": 4771,
+    "silence_to_answer": 5376
+   },
+   {
+    "question": "एरर कोड A5 का क्या मतलब है?",
+    "reply": [
+     "माफ़ कीजिए, मैं ठीक से सुन नहीं पाया।",
+     "क्या आप दोबारा बोलेंगे?"
+    ],
+    "endpoint_at": 3562.3854999976174,
+    "heard": "एरर कोड एपाज का क्या मतलब है?",
+    "language": "hi",
+    "sound_at": 7309.504199998628,
+    "answer_at": 7309.504199998628,
+    "timings": {
+     "asr_wait": 3484.5,
+     "preprocess": 4.2,
+     "asr": 3903.5,
+     "retrieval": 2.9,
+     "llm": 0.1,
+     "tts_total": 418.0,
+     "tts_first_chunk": 3746.4,
+     "first_sound": 3746.4,
+     "end_to_end_first_audio": 3746.4
+    },
+    "endpoint_to_sound": 3747,
+    "silence_to_sound": 4354,
+    "endpoint_to_answer": 3747,
+    "silence_to_answer": 4354
+   },
+   {
+    "question": "एरर कोड F13 का क्या मतलब है?",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3241.1845000024186,
+    "heard": "एरर्कोट अप टेरा का क्या मतलब है?",
+    "language": "hi",
+    "sound_at": 8078.059200001007,
+    "answer_at": 8078.059200001007,
+    "timings": {
+     "asr_wait": 4359.6,
+     "preprocess": 4.7,
+     "asr": 3765.6,
+     "retrieval": 54.5,
+     "llm": 0.0,
+     "tts_total": 418.3,
+     "tts_first_chunk": 4835.8,
+     "first_sound": 4835.9,
+     "end_to_end_first_audio": 4835.9
+    },
+    "endpoint_to_sound": 4837,
+    "silence_to_sound": 5439,
+    "endpoint_to_answer": 4837,
+    "silence_to_answer": 5439
+   },
+   {
+    "question": "एरर कोड F24 का क्या मतलब है?",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3344.629299997905,
+    "heard": "एरर कोड अद अप चाँबिस का क्या मतलब है?",
+    "language": "hi",
+    "sound_at": 7563.415599997825,
+    "answer_at": 7563.415599997825,
+    "timings": {
+     "asr_wait": 3726.8,
+     "preprocess": 2.5,
+     "asr": 3667.9,
+     "retrieval": 44.8,
+     "llm": 0.0,
+     "tts_total": 441.3,
+     "tts_first_chunk": 4217.8,
+     "first_sound": 4217.8,
+     "end_to_end_first_audio": 4217.8
+    },
+    "endpoint_to_sound": 4219,
+    "silence_to_sound": 4805,
+    "endpoint_to_answer": 4219,
+    "silence_to_answer": 4805
+   },
+   {
+    "question": "एरर कोड E3 का क्या मतलब है?",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3404.884100000345,
+    "heard": "एरर कोड एे तीन क्या मतलब है?",
+    "language": "hi",
+    "sound_at": 7357.769800000824,
+    "answer_at": 7357.769800000824,
+    "timings": {
+     "asr_wait": 3496.4,
+     "preprocess": 1.8,
+     "asr": 3469.7,
+     "retrieval": 32.9,
+     "llm": 0.0,
+     "tts_total": 420.4,
+     "tts_first_chunk": 3951.6,
+     "first_sound": 3951.6,
+     "end_to_end_first_audio": 3951.6
+    },
+    "endpoint_to_sound": 3953,
+    "silence_to_sound": 4560,
+    "endpoint_to_answer": 3953,
+    "silence_to_answer": 4560
+   }
+  ]
+ },
+ "after": {
+  "endpoint_to_sound": {
+   "median": 5750,
+   "min": 5085,
+   "max": 7079,
+   "n": 20
+  },
+  "endpoint_to_answer": {
+   "median": 5750,
+   "min": 5085,
+   "max": 7079,
+   "n": 20
+  },
+  "silence_to_sound": {
+   "median": 6334,
+   "min": 5696,
+   "max": 7656,
+   "n": 20
+  },
+  "silence_to_answer": {
+   "median": 6334,
+   "min": 5696,
+   "max": 7656,
+   "n": 20
+  },
+  "stages": {
+   "asr_wait": {
+    "median": 5374,
+    "min": 4868,
+    "max": 6795,
+    "n": 20
+   },
+   "preprocess": {
+    "median": 3,
+    "min": 2,
+    "max": 26,
+    "n": 20
+   },
+   "asr": {
+    "median": 5558,
+    "min": 5196,
+    "max": 6405,
+    "n": 20
+   },
+   "retrieval": {
+    "median": 34,
+    "min": 3,
+    "max": 57,
+    "n": 20
+   },
+   "llm": {
+    "median": 0,
+    "min": 0,
+    "max": 0,
+    "n": 20
+   },
+   "tts_total": {
+    "median": 1355,
+    "min": 410,
+    "max": 2642,
+    "n": 20
+   },
+   "tts_first_chunk": {
+    "median": 5749,
+    "min": 5084,
+    "max": 7079,
+    "n": 20
+   },
+   "first_sound": {
+    "median": 5749,
+    "min": 5084,
+    "max": 7079,
+    "n": 20
+   },
+   "end_to_end_first_audio": {
+    "median": 5749,
+    "min": 5084,
+    "max": 7079,
+    "n": 20
+   }
+  },
+  "turns": [
+   {
+    "question": "डाइकिन एसी पर E7 एरर का क्या मतलब है?",
+    "reply": [
+     "माफ़ कीजिए, मैं ठीक से सुन नहीं पाया।",
+     "क्या आप दोबारा बोलेंगे?"
+    ],
+    "endpoint_at": 4582.664899997326,
+    "heard": "डायकिन ऐसी पर ईसात एरर का क्या मतलब है।",
+    "language": "hi",
+    "sound_at": 11662.025699999504,
+    "answer_at": 11662.025699999504,
+    "timings": {
+     "asr_wait": 6794.9,
+     "preprocess": 26.0,
+     "asr": 6015.8,
+     "retrieval": 25.0,
+     "llm": 0.3,
+     "tts_total": 437.7,
+     "tts_first_chunk": 7078.7,
+     "first_sound": 7078.7,
+     "end_to_end_first_audio": 7078.7
+    },
+    "endpoint_to_sound": 7079,
+    "silence_to_sound": 7656,
+    "endpoint_to_answer": 7079,
+    "silence_to_answer": 7656
+   },
+   {
+    "question": "वॉशिंग मशीन से पानी नहीं निकल रहा है",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "F01, no water detected entering the washer.",
+     "After about 9 minutes the washing machine has not detected water coming in.",
+     "First, make sure the water faucet is fully open and the inlet hoses are not frozen."
+    ],
+    "endpoint_at": 4006.5576000015426,
+    "heard": "वॉशिंध मशीन से पानी नहीं निकल रहा है.",
+    "language": "hi",
+    "sound_at": 9778.50860000035,
+    "answer_at": 9778.50860000035,
+    "timings": {
+     "asr_wait": 5288.2,
+     "preprocess": 3.0,
+     "asr": 5691.9,
+     "retrieval": 31.6,
+     "llm": 0.1,
+     "tts_total": 2044.4,
+     "tts_first_chunk": 5771.1,
+     "first_sound": 5771.1,
+     "end_to_end_first_audio": 5771.1
+    },
+    "endpoint_to_sound": 5772,
+    "silence_to_sound": 6351,
+    "endpoint_to_answer": 5772,
+    "silence_to_answer": 6351
+   },
+   {
+    "question": "राउटर की इंटरनेट लाइट नारंगी है",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "Nothing is connected to the router's internet port.",
+     "First, connect the modem to the router's internet port with an Ethernet cable."
+    ],
+    "endpoint_at": 3464.9730999990425,
+    "heard": "रोटर की इंटरनेट लाइट नारंगी है.",
+    "language": "hi",
+    "sound_at": 9534.540699998615,
+    "answer_at": 9534.540699998615,
+    "timings": {
+     "asr_wait": 5608.5,
+     "preprocess": 2.6,
+     "asr": 5605.4,
+     "retrieval": 29.1,
+     "llm": 0.1,
+     "tts_total": 1381.9,
+     "tts_first_chunk": 6069.1,
+     "first_sound": 6069.1,
+     "end_to_end_first_audio": 6069.1
+    },
+    "endpoint_to_sound": 6070,
+    "silence_to_sound": 6664,
+    "endpoint_to_answer": 6070,
+    "silence_to_answer": 6664
+   },
+   {
+    "question": "मैं अपना वाईफाई पासवर्ड भूल गया हूँ",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "The router has no power.",
+     "First, press the power button on the back of the router."
+    ],
+    "endpoint_at": 3747.9803999995056,
+    "heard": "मैं अपना वाईफ़ाई पास वर्ट भूल गया हूं।",
+    "language": "hi",
+    "sound_at": 10779.756299998553,
+    "answer_at": 10779.756299998553,
+    "timings": {
+     "asr_wait": 6464.9,
+     "preprocess": 3.9,
+     "asr": 6404.7,
+     "retrieval": 57.4,
+     "llm": 0.1,
+     "tts_total": 1328.3,
+     "tts_first_chunk": 7030.6,
+     "first_sound": 7030.6,
+     "end_to_end_first_audio": 7030.6
+    },
+    "endpoint_to_sound": 7032,
+    "silence_to_sound": 7611,
+    "endpoint_to_answer": 7032,
+    "silence_to_answer": 7611
+   },
+   {
+    "question": "एसी के इनडोर यूनिट पर बर्फ जम रही है",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3620.7012999984727,
+    "heard": "ऐसी के इनडोर यूनिट पर बर्फ जम वही है.",
+    "language": "hi",
+    "sound_at": 9698.880799998733,
+    "answer_at": 9698.880799998733,
+    "timings": {
+     "asr_wait": 5611.0,
+     "preprocess": 3.9,
+     "asr": 5606.6,
+     "retrieval": 30.4,
+     "llm": 0.0,
+     "tts_total": 422.3,
+     "tts_first_chunk": 6077.4,
+     "first_sound": 6077.4,
+     "end_to_end_first_audio": 6077.4
+    },
+    "endpoint_to_sound": 6078,
+    "silence_to_sound": 6657,
+    "endpoint_to_answer": 6078,
+    "silence_to_answer": 6657
+   },
+   {
+    "question": "वॉशिंग मशीन का दरवाज़ा नहीं खुल रहा है",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "F01, no water detected entering the washer.",
+     "After about 9 minutes the washing machine has not detected water coming in.",
+     "First, make sure the water faucet is fully open and the inlet hoses are not frozen."
+    ],
+    "endpoint_at": 3973.5230000005686,
+    "heard": "वॉशिंग मशीन का दरवाजा नहीं खुल रहा है।",
+    "language": "hi",
+    "sound_at": 10047.859999998764,
+    "answer_at": 10047.859999998764,
+    "timings": {
+     "asr_wait": 5617.6,
+     "preprocess": 4.8,
+     "asr": 5612.3,
+     "retrieval": 42.6,
+     "llm": 0.1,
+     "tts_total": 1825.6,
+     "tts_first_chunk": 6073.4,
+     "first_sound": 6073.4,
+     "end_to_end_first_audio": 6073.4
+    },
+    "endpoint_to_sound": 6074,
+    "silence_to_sound": 6656,
+    "endpoint_to_answer": 6074,
+    "silence_to_answer": 6656
+   },
+   {
+    "question": "वॉशिंग मशीन में बहुत ज़्यादा झाग बन रहा है",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 4137.570800001413,
+    "heard": "वोशिंग मशीन में बहुत ज़्यादा झाक बन रहा है.",
+    "language": "hi",
+    "sound_at": 9865.120399997977,
+    "answer_at": 9865.120399997977,
+    "timings": {
+     "asr_wait": 5248.4,
+     "preprocess": 5.6,
+     "asr": 5662.9,
+     "retrieval": 41.4,
+     "llm": 0.0,
+     "tts_total": 433.9,
+     "tts_first_chunk": 5726.8,
+     "first_sound": 5726.8,
+     "end_to_end_first_audio": 5726.8
+    },
+    "endpoint_to_sound": 5728,
+    "silence_to_sound": 6316,
+    "endpoint_to_answer": 5728,
+    "silence_to_answer": 6316
+   },
+   {
+    "question": "एसी में U4 एरर आ रहा है, क्या करूँ?",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 4017.352700000629,
+    "heard": "ऐसी में यूचार एरर आराह है. क्या करों?",
+    "language": "hi",
+    "sound_at": 9616.438900000503,
+    "answer_at": 9616.438900000503,
+    "timings": {
+     "asr_wait": 5132.2,
+     "preprocess": 5.7,
+     "asr": 5547.0,
+     "retrieval": 40.4,
+     "llm": 0.0,
+     "tts_total": 420.8,
+     "tts_first_chunk": 5598.2,
+     "first_sound": 5598.2,
+     "end_to_end_first_audio": 5598.2
+    },
+    "endpoint_to_sound": 5599,
+    "silence_to_sound": 6211,
+    "endpoint_to_answer": 5599,
+    "silence_to_answer": 6211
+   },
+   {
+    "question": "वॉशर पर F36 दिख रहा है",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3313.2713999984844,
+    "heard": "वॉसर पर एफ़छत्ती स्थिख रहा है.",
+    "language": "hi",
+    "sound_at": 8984.374200001184,
+    "answer_at": 8984.374200001184,
+    "timings": {
+     "asr_wait": 5208.3,
+     "preprocess": 2.5,
+     "asr": 5200.5,
+     "retrieval": 35.3,
+     "llm": 0.1,
+     "tts_total": 413.6,
+     "tts_first_chunk": 5670.1,
+     "first_sound": 5670.1,
+     "end_to_end_first_audio": 5670.1
+    },
+    "endpoint_to_sound": 5671,
+    "silence_to_sound": 6285,
+    "endpoint_to_answer": 5671,
+    "silence_to_answer": 6285
+   },
+   {
+    "question": "राउटर को फ़ैक्टरी रीसेट कैसे करें?",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "A factory reset returns the router to its default settings, so it has to be set up again.",
+     "First, hold the reset button on the back of the router until the power light blinks."
+    ],
+    "endpoint_at": 3367.4033999996027,
+    "heard": "रॉटर को फैक्टरी रीसेट कैसे करें?",
+    "language": "hi",
+    "sound_at": 9030.413399999816,
+    "answer_at": 9030.413399999816,
+    "timings": {
+     "asr_wait": 5184.7,
+     "preprocess": 2.8,
+     "asr": 5214.4,
+     "retrieval": 32.4,
+     "llm": 0.0,
+     "tts_total": 1988.2,
+     "tts_first_chunk": 5662.2,
+     "first_sound": 5662.2,
+     "end_to_end_first_audio": 5662.2
+    },
+    "endpoint_to_sound": 5663,
+    "silence_to_sound": 6237,
+    "endpoint_to_answer": 5663,
+    "silence_to_answer": 6237
+   },
+   {
+    "question": "एसी का कंप्रेसर चालू नहीं हो रहा है",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "E6, compressor start-up error.",
+     "The compressor is locked and cannot start.",
+     "First, check that the stop valve is open, and open it if it is closed."
+    ],
+    "endpoint_at": 3334.2635999979393,
+    "heard": "ऐसी का कंप्रेसर चालू नहीं हो रहा है.",
+    "language": "hi",
+    "sound_at": 9580.460799999855,
+    "answer_at": 9580.460799999855,
+    "timings": {
+     "asr_wait": 5783.5,
+     "preprocess": 2.3,
+     "asr": 5780.8,
+     "retrieval": 44.5,
+     "llm": 0.1,
+     "tts_total": 1835.1,
+     "tts_first_chunk": 6245.4,
+     "first_sound": 6245.4,
+     "end_to_end_first_audio": 6245.4
+    },
+    "endpoint_to_sound": 6246,
+    "silence_to_sound": 6845,
+    "endpoint_to_answer": 6246,
+    "silence_to_answer": 6845
+   },
+   {
+    "question": "वॉशिंग मशीन पानी गर्म नहीं कर रही है",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "F01, no water detected entering the washer.",
+     "After about 9 minutes the washing machine has not detected water coming in.",
+     "First, make sure the water faucet is fully open and the inlet hoses are not frozen."
+    ],
+    "endpoint_at": 3784.9855000022217,
+    "heard": "वॉशियंग मशीन पानी गर्म नहीं कर रही है।",
+    "language": "hi",
+    "sound_at": 9796.243700002378,
+    "answer_at": 9796.243700002378,
+    "timings": {
+     "asr_wait": 5573.1,
+     "preprocess": 4.3,
+     "asr": 5568.3,
+     "retrieval": 37.2,
+     "llm": 0.1,
+     "tts_total": 1894.4,
+     "tts_first_chunk": 6010.6,
+     "first_sound": 6010.6,
+     "end_to_end_first_audio": 6010.6
+    },
+    "endpoint_to_sound": 6011,
+    "silence_to_sound": 6615,
+    "endpoint_to_answer": 6011,
+    "silence_to_answer": 6615
+   },
+   {
+    "question": "F60 के लिए कौन सा पार्ट चाहिए?",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3373.5995999995794,
+    "heard": "ए, छाँद के लिए कोन सापाट चाहिए?",
+    "language": "hi",
+    "sound_at": 9246.347300002526,
+    "answer_at": 9246.347300002526,
+    "timings": {
+     "asr_wait": 5405.9,
+     "preprocess": 2.6,
+     "asr": 5467.5,
+     "retrieval": 50.4,
+     "llm": 0.0,
+     "tts_total": 410.3,
+     "tts_first_chunk": 5871.8,
+     "first_sound": 5871.8,
+     "end_to_end_first_audio": 5871.8
+    },
+    "endpoint_to_sound": 5873,
+    "silence_to_sound": 6461,
+    "endpoint_to_answer": 5873,
+    "silence_to_answer": 6461
+   },
+   {
+    "question": "राउटर की पावर लाइट बंद है",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "The router is starting up or its firmware is being upgraded.",
+     "Do not unplug the router while the power light is flashing."
+    ],
+    "endpoint_at": 3172.544099998049,
+    "heard": "रॉउटर की पावर लाइटबंद हैं.",
+    "language": "hi",
+    "sound_at": 8786.347299999761,
+    "answer_at": 8786.347299999761,
+    "timings": {
+     "asr_wait": 5135.8,
+     "preprocess": 2.0,
+     "asr": 5196.1,
+     "retrieval": 37.6,
+     "llm": 0.1,
+     "tts_total": 1393.6,
+     "tts_first_chunk": 5613.0,
+     "first_sound": 5613.0,
+     "end_to_end_first_audio": 5613.0
+    },
+    "endpoint_to_sound": 5614,
+    "silence_to_sound": 6214,
+    "endpoint_to_answer": 5614,
+    "silence_to_answer": 6214
+   },
+   {
+    "question": "एरर कोड E7 का क्या मतलब है?",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "E7, outdoor fan motor lock.",
+     "The outdoor fan did not start within about 30 to 60 seconds.",
+     "First, turn off the power and check that the outdoor fan motor connector is plugged in.",
+     "Reconnect it if it is loose."
+    ],
+    "endpoint_at": 3339.6945999993477,
+    "heard": "एररकोर्ड ई सात का क्या मतलब है?",
+    "language": "hi",
+    "sound_at": 8823.182699998142,
+    "answer_at": 8823.182699998142,
+    "timings": {
+     "asr_wait": 5257.6,
+     "preprocess": 2.4,
+     "asr": 5286.8,
+     "retrieval": 4.2,
+     "llm": 0.1,
+     "tts_total": 2163.5,
+     "tts_first_chunk": 5482.4,
+     "first_sound": 5482.4,
+     "end_to_end_first_audio": 5482.4
+    },
+    "endpoint_to_sound": 5483,
+    "silence_to_sound": 6071,
+    "endpoint_to_answer": 5483,
+    "silence_to_answer": 6071
+   },
+   {
+    "question": "एरर कोड U4 का क्या मतलब है?",
+    "reply": [
+     "माफ़ कीजिए, मैं ठीक से सुन नहीं पाया।",
+     "क्या आप दोबारा बोलेंगे?"
+    ],
+    "endpoint_at": 3305.3519999994023,
+    "heard": "एरर को ड्यूज़ार का क्या मतलब है.",
+    "language": "hi",
+    "sound_at": 8908.055999996577,
+    "answer_at": 8908.055999996577,
+    "timings": {
+     "asr_wait": 5343.1,
+     "preprocess": 3.0,
+     "asr": 5339.4,
+     "retrieval": 3.3,
+     "llm": 0.1,
+     "tts_total": 423.8,
+     "tts_first_chunk": 5602.0,
+     "first_sound": 5602.0,
+     "end_to_end_first_audio": 5602.1
+    },
+    "endpoint_to_sound": 5603,
+    "silence_to_sound": 6207,
+    "endpoint_to_answer": 5603,
+    "silence_to_answer": 6207
+   },
+   {
+    "question": "एरर कोड A5 का क्या मतलब है?",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "A5, freeze-up protection.",
+     "In cooling, the indoor heat exchanger fell below 0 degrees Celsius, so the unit stopped to prevent icing.",
+     "In heating it means the heat exchanger went above 61 degrees.",
+     "First, check that air leaving the indoor unit is not being drawn straight back in, and clear the air passage."
+    ],
+    "endpoint_at": 3566.658700001426,
+    "heard": "एररकोड “ए5 का क्या मतलब है”.",
+    "language": "hi",
+    "sound_at": 8651.76380000048,
+    "answer_at": 8651.76380000048,
+    "timings": {
+     "asr_wait": 4867.6,
+     "preprocess": 5.8,
+     "asr": 5281.8,
+     "retrieval": 3.2,
+     "llm": 0.1,
+     "tts_total": 2642.0,
+     "tts_first_chunk": 5084.3,
+     "first_sound": 5084.3,
+     "end_to_end_first_audio": 5084.3
+    },
+    "endpoint_to_sound": 5085,
+    "silence_to_sound": 5696,
+    "endpoint_to_answer": 5085,
+    "silence_to_answer": 5696
+   },
+   {
+    "question": "एरर कोड F13 का क्या मतलब है?",
+    "reply": [
+     "माफ़ कीजिए, मैं ठीक से सुन नहीं पाया।",
+     "क्या आप दोबारा बोलेंगे?"
+    ],
+    "endpoint_at": 3236.963499999547,
+    "heard": "एरर कोड अफ़ 13 का क्या मतलब है?",
+    "language": "hi",
+    "sound_at": 8916.84499999974,
+    "answer_at": 8916.84499999974,
+    "timings": {
+     "asr_wait": 5427.7,
+     "preprocess": 2.2,
+     "asr": 5389.4,
+     "retrieval": 2.9,
+     "llm": 0.0,
+     "tts_total": 410.6,
+     "tts_first_chunk": 5679.1,
+     "first_sound": 5679.1,
+     "end_to_end_first_audio": 5679.1
+    },
+    "endpoint_to_sound": 5680,
+    "silence_to_sound": 6278,
+    "endpoint_to_answer": 5680,
+    "silence_to_answer": 6278
+   },
+   {
+    "question": "एरर कोड F24 का क्या मतलब है?",
+    "reply": [
+     "मैनुअल का जवाब अंग्रेज़ी में है।",
+     "कृपया इसे स्क्रीन पर पढ़िए।",
+     "F24, overflow.",
+     "The water level reached the overflow point five times in one wash.",
+     "The door stays locked and the drain pump runs on and off.",
+     "First, check that the drain hose is not plugged or kinked."
+    ],
+    "endpoint_at": 3337.558799998078,
+    "heard": "एरर कोर्ड f24 का क्या मतलब है?",
+    "language": "hi",
+    "sound_at": 8887.547299997095,
+    "answer_at": 8887.547299997095,
+    "timings": {
+     "asr_wait": 5326.1,
+     "preprocess": 2.4,
+     "asr": 5323.0,
+     "retrieval": 2.8,
+     "llm": 0.1,
+     "tts_total": 1963.8,
+     "tts_first_chunk": 5548.7,
+     "first_sound": 5548.7,
+     "end_to_end_first_audio": 5548.7
+    },
+    "endpoint_to_sound": 5550,
+    "silence_to_sound": 6129,
+    "endpoint_to_answer": 5550,
+    "silence_to_answer": 6129
+   },
+   {
+    "question": "एरर कोड E3 का क्या मतलब है?",
+    "reply": [
+     "यह जानकारी मेरे पास नहीं है।"
+    ],
+    "endpoint_at": 3394.8133000012604,
+    "heard": "यररकोड़ई तीन का क्या मतलब है?",
+    "language": "hi",
+    "sound_at": 9763.930100001744,
+    "answer_at": 9763.930100001744,
+    "timings": {
+     "asr_wait": 5901.3,
+     "preprocess": 2.0,
+     "asr": 5861.1,
+     "retrieval": 43.8,
+     "llm": 0.0,
+     "tts_total": 414.7,
+     "tts_first_chunk": 6367.7,
+     "first_sound": 6367.7,
+     "end_to_end_first_audio": 6367.7
+    },
+    "endpoint_to_sound": 6369,
+    "silence_to_sound": 6966,
+    "endpoint_to_answer": 6369,
+    "silence_to_answer": 6966
+   }
+  ]
+ }
+}

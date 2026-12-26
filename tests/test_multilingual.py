@@ -128,6 +128,39 @@ def test_only_confident_english_takes_the_fast_path(monkeypatch, guess, prob, ex
     assert asr.transcribe(np.zeros(16_000, np.float32)).text == expected
 
 
+@pytest.mark.parametrize(
+    ("detected", "expected"),
+    [("hi", "tuned"), ("ta", "multilingual"), ("en", "multilingual")],
+)
+def test_only_hindi_takes_the_fine_tuned_model(monkeypatch, detected, expected):
+    class Tuned:
+        def transcribe(self, audio, **kwargs):
+            assert kwargs["language"] == "hi"
+            return Transcript("tuned", "hi")
+
+    asr = RoutedASR.__new__(RoutedASR)
+    asr.hindi, asr.model = Tuned(), type("Model", (), {})()
+    monkeypatch.setattr(ASR, "detect_language", lambda self, audio: (detected, 0.8))
+    monkeypatch.setattr(
+        ASR, "transcribe", lambda self, audio, language, **kw: Transcript("multilingual", language)
+    )
+    heard = asr.transcribe(np.zeros(16_000, np.float32))
+    assert (heard.text, heard.language, heard.language_prob) == (expected, detected, 0.8)
+    assert asr.transcribe(np.zeros(16_000, np.float32), language="hi").text == "tuned"
+
+
+def test_without_the_fine_tuned_model_the_app_still_starts(monkeypatch, tmp_path):
+    monkeypatch.setattr(ASR, "__init__", lambda self, *a, **kw: setattr(self, "model_size", "x"))
+    monkeypatch.setattr(ASR, "multilingual", True)
+    monkeypatch.setattr(RoutedASR, "device", "cpu", raising=False)
+    monkeypatch.setattr(RoutedASR, "compute_type", "int8", raising=False)
+    monkeypatch.setattr(settings, "asr_hindi_model", str(tmp_path / "missing"))
+    assert RoutedASR().hindi is None
+    (tmp_path / "model.bin").write_bytes(b"")
+    monkeypatch.setattr(settings, "asr_hindi_model", str(tmp_path))
+    assert RoutedASR().hindi is not None
+
+
 def test_confident_english_never_leaves_the_machine(monkeypatch):
     class Hosted:
         def transcribe(self, audio):

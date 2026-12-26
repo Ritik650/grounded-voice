@@ -214,15 +214,19 @@ class ASR:
 
 
 class RoutedASR(ASR):
-    """Fast path for English, the multilingual model for everything else.
+    """Fast path for English, a fine-tuned model for Hindi, the multilingual one for the rest.
 
     Only a confident "English" is trusted from the router. Any other verdict, or a
-    hesitant one, goes to the larger model, which detects the language itself.
+    hesitant one, goes to the larger model, which detects the language itself. The Hindi
+    model cannot do that: fine-tuning left it hearing half of all Tamil as another language.
     """
+
+    english: ASR | None = None
+    router: ASR | None = None
+    hindi: ASR | None = None
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.english = self.router = None
         if settings.asr_english_model and self.multilingual and settings.asr_language == "auto":
             self.english = ASR(
                 settings.asr_english_model,
@@ -231,6 +235,11 @@ class RoutedASR(ASR):
                 window_s=settings.asr_english_window_s,
             )
             self.router = ASR(settings.asr_router_model, self.device, self.compute_type)
+        if settings.asr_hindi_model and self.multilingual and "hi" in settings.languages:
+            if (Path(settings.asr_hindi_model) / "model.bin").exists():
+                self.hindi = ASR(settings.asr_hindi_model, self.device, self.compute_type)
+            else:
+                log.info("No fine-tuned Hindi model; using %s for Hindi.", self.model_size)
 
     def route(self, audio: np.ndarray) -> str | None:
         if not self.router or audio.size < settings.sample_rate // 10:
@@ -242,6 +251,17 @@ class RoutedASR(ASR):
         """`language="en"` skips detection, for a caller that has already routed this turn."""
         if (language or self.route(audio)) == "en" and self.english:
             return self.english.transcribe(audio, *args, language="en", **kwargs)
+        if self.hindi and audio.size >= settings.sample_rate // 10:
+            prob = 1.0
+            if language is None:  # the encoder pass is kept, so Tamil pays for it only once
+                self.model.window_frames = None
+                language, prob = self.detect_language(audio.astype(np.float32, copy=False))
+            if language == "hi":
+                heard = self.hindi.transcribe(audio, *args, language="hi", **kwargs)
+            else:
+                heard = super().transcribe(audio, *args, language=language, **kwargs)
+            heard.language_prob = prob
+            return heard
         return super().transcribe(audio, *args, language=language, **kwargs)
 
 

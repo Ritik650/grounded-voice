@@ -39,7 +39,7 @@ graph TD
         Pre["Preprocess<br/>high-pass, loudness"]
         Route{"tiny Whisper:<br/>confident English?"}
         EN["base.en"]
-        ML["Sarvam, or Whisper small<br/>Hindi, Tamil, unsure"]
+        ML["Sarvam, or Whisper small<br/>(fine-tuned for Hindi)<br/>Hindi, Tamil, unsure"]
         Vision["Photo reader<br/>OCR or Gemini"]
         Agent["LangGraph agent"]
         Graph["Manual graph<br/>device, code, cause, part"]
@@ -66,7 +66,9 @@ graph TD
 
 ## What I built vs. what I used
 
-**Used (pretrained, off the shelf):** Whisper for ASR, Silero for VAD, Piper for TTS, multilingual-E5-small for embeddings, RapidOCR for photos, LangGraph to run the agent. Optional hosted services: Sarvam for Hindi and Tamil speech, Gemini for wording answers and reading photos. I did not train or fine-tune any of the models.
+**Used (pretrained, off the shelf):** Whisper for ASR, Silero for VAD, Piper for TTS, multilingual-E5-small for embeddings, RapidOCR for photos, LangGraph to run the agent. Optional hosted services: Sarvam for Hindi and Tamil speech, Gemini for wording answers and reading photos.
+
+**Trained:** one model. I fine-tuned Whisper `small` on Hindi with LoRA, on a free Kaggle GPU, for offline Hindi. [What it changed](#offline-hindi-a-fine-tuned-whisper) is below. Everything else is used as published.
 
 **Built:** the streaming system around them — the VAD state machine and endpointing, the WebSocket protocol and its concurrency model, barge-in (including the part the obvious implementation gets wrong, below), sentence-level LLM→TTS pipelining, language routing, hybrid retrieval, the manual graph and the agent's routing and self-check, the latency instrumentation, the evaluation harnesses, and the deployment.
 
@@ -85,6 +87,7 @@ Lower is better. Brackets are 95% bootstrap intervals. "Offline" runs on your ma
 | Model | English WER | Hindi WER | Tamil WER | English / Hindi / Tamil CER |
 |---|---|---|---|---|
 | Offline: Whisper `small` (default) | 6.4% [5.2, 7.7] | 65.6% [58.4, 74.2] | 80.6% [70.2, 96.6] | 2.9% / 30.6% / 28.6% |
+| **Offline: Whisper `small`, fine-tuned on Hindi** (used for Hindi only) | - | **27.0%** [24.1, 30.2] | - | - / 10.9% / - |
 | Offline: Whisper `large-v3-turbo` | 4.4% [3.4, 5.4] | 32.9% [29.3, 36.5] | 66.7% [63.4, 70.6] | 2.3% / 14.2% / 18.4% |
 | Offline: Whisper `base.en` (the live English path) | 8.8% [7.3, 10.3] | - | - | 4.1% / - / - |
 | **Hosted: Sarvam `saaras:v4`** | 4.6% [3.6, 5.7] | **7.4%** [6.0, 8.8] | **24.4%** [19.3, 30.8] | 2.4% / 2.3% / 10.2% |
@@ -93,6 +96,48 @@ Lower is better. Brackets are 95% bootstrap intervals. "Offline" runs on your ma
 - FLEURS is public, so Sarvam may have trained on it.
 - Sarvam accepts 30 s per request, so 1 Hindi and 3 Tamil clips were cut.
 - Vowel signs are kept when scoring. Whisper's own basic normaliser deletes them, which makes Indic error rates look lower than they are.
+
+### Offline Hindi: a fine-tuned Whisper
+
+Whisper `small`, fine-tuned with LoRA on the FLEURS Hindi training split (2,115 clips, 6.7 hours). The best of 8 epochs was picked on the dev split. The test clips were used only for scoring, and the three splits share no sentence.
+
+**In the app.** The app's own int8 models and decoder. FLEURS is the same 100 clips and settings as the table above; the rest is the assistant's 20 spoken Hindi questions, on a CPU.
+
+| | Whisper `small` | Fine-tuned |
+|---|---|---|
+| FLEURS, word error rate | 65.6% [58.4, 74.2] | **27.0%** [24.1, 30.2] |
+| FLEURS, character error rate | 30.6% [25.8, 36.5] | **10.9%** [8.6, 13.6] |
+| Spoken questions, word error rate | 38.5% [31.1, 47.9] | 30.4% [22.6, 38.6] |
+| Fault codes right, of the 10 spoken | 0 | **2** |
+| Wrong fault codes | 0 | 1 |
+| Decode time per question, median | **3.8 s** | 6.2 s |
+| Memory of all the speech models | **0.6 GB** | 0.9 GB |
+| Live app: you stop talking, then the answer, median | **5.5 s** (4.4-6.8) | 6.3 s (5.7-7.7) |
+| Live app, the same questions: codes right / wrong | 1 / 0 | 3 / 0 |
+
+- **It is still not good enough for fault codes.** 7 of the 10 were not recognised as a code at all, and the assistant then asks to repeat, says it does not know, or can answer about something else. For Hindi, use Sarvam.
+- **The counts move by one or two between runs,** because the live app hears slightly different audio around each question. Ten codes are too few for more than a rough picture.
+- **One code came out wrong.** F60 was heard as F6. The washer manual has an F06, and the assistant treats F6 and F06 as the same code, because that is how people say it. So it answers about F06, a blocked drum, and names it in the reply.
+- **It is slower because two models listen.** Fine-tuning damaged the model's sense of language: it takes 54 of 100 Tamil clips for another language. So `small` still decides the language, and then the fine-tuned model starts again from the audio.
+- On Windows each speech model also sets aside about 2 GB of swap space that it does not use.
+- The 20 questions are read by a synthetic voice, and FLEURS is read speech from clean recordings. Neither is a technician next to a running machine.
+
+**On Kaggle.** The notebook compares the two models with plain greedy decoding, half precision and the language fixed to Hindi. These numbers are not comparable with the app's.
+
+| | Before | After |
+|---|---|---|
+| Full test split, 418 clips: WER | 82.4% [73.5, 92.9] | 25.5% [24.3, 26.7] |
+| Full test split: CER | 48.4% [41.5, 56.2] | 9.2% [8.5, 9.8] |
+| First 100 clips: WER | 82.1% [64.8, 102.8] | 25.7% [23.1, 28.6] |
+| Fault codes right / wrong, of 10 | 0 / 0 | 3 / 1 |
+
+The "before" figure is higher here than in the app because plain decoding lets the old model repeat itself. On one 13-word sentence it wrote 148 words. The fixed language makes no difference: the app also detected Hindi on all 100 clips.
+
+The model is not in this repository or in the Docker image. Without it, `small` does Hindi as before. To make it, run [training/whisper_hindi_lora.ipynb](training/whisper_hindi_lora.ipynb) on Kaggle, then `python training/merge_hindi.py whisper-hindi-lora.zip`.
+
+Reports: [Kaggle](eval/reports/kaggle-whisper-small-hi.json), [training log](eval/reports/kaggle-training-log.jsonl), [FLEURS](eval/reports/fleurs-small-hi.json), spoken questions [before](eval/reports/spoken-hindi-small.json) and [after](eval/reports/spoken-hindi-finetuned.json). Reproduce: `python -m eval.multilingual_wer --model models/whisper-small-hi --languages hi` and `python -m eval.spoken_codes`.
+
+### English on two datasets
 
 **Why English was 3.3% before and 6.4% here.** The two figures use different recordings and different models. Running both models on both sets separates the causes:
 
@@ -126,7 +171,7 @@ Where the time goes, medians in ms:
 | Finding the answer (Hindi and Tamil: with a Gemini translation when there is no fault code) | 554 | 793 | 24 |
 | Gemini, first sentence | 860 | 701 | 1310 |
 
-**Offline, from the earlier run.** This path has not changed since.
+**Offline, from the earlier run.** The English and Tamil paths have not changed since. The Hindi row is Whisper `small`. With the fine-tuned model Hindi takes about 0.9 s longer: 6.3 s after you stop, against 5.5 s for `small` on the same, busier, day ([report](eval/reports/latency-offline-hindi.json)).
 
 | | After you stop | After the endpoint |
 |---|---|---|
@@ -147,6 +192,8 @@ Reproduce: `python -m eval.live_latency`
 |---|---|---|---|
 | Whisper small for everything | 3.1 s | 3.4 s | 3.3 s |
 | **Routed (what runs)** | **1.3 s** | 4.2 s | 4.1 s |
+
+The fine-tuned Hindi model came later and is not in this table; its times are [above](#offline-hindi-a-fine-tuned-whisper).
 
 `tiny` decides whether the speech is English, and only a verdict of 99.5% or more takes the fast `base.en` path. On 100 FLEURS clips per language, cut to 3 s, that kept 99 of the English clips and let no Hindi or Tamil through. (At the earlier 97% it let 2 Tamil clips through.) The price is slower Hindi and Tamil turns. These runs were minutes apart on a laptop, so treat differences under a second as noise.
 
@@ -289,6 +336,7 @@ Everything is in [app/config.py](app/config.py) and overridable by environment v
 |---|---|---|
 | `LLM_BACKEND` | `extractive` | `extractive` \| `gemini` \| `ollama` |
 | `ASR_MODEL_SIZE` | `small` | must be multilingual; see the WER table |
+| `ASR_HINDI_MODEL` | `models/whisper-small-hi` | the fine-tuned model for offline Hindi, used if the folder exists; empty disables it |
 | `ASR_ROUTER_THRESHOLD` | `0.995` | how sure `tiny` must be before the English-only model is used |
 | `ASR_ENGLISH_MODEL` | `base.en` | fast path for confident English; empty disables it |
 | `ASR_ENGINE`, `TTS_ENGINE` | `whisper`, `auto` | `sarvam` uses the hosted models for Hindi and Tamil (needs `SARVAM_API_KEY`); confident English stays local |
@@ -407,7 +455,7 @@ Every fault and every repair step carries the page of the official manual it cam
 ## Testing
 
 ```bash
-pytest tests/ -v          # 243 tests, a few minutes
+pytest tests/ -v          # 265 tests, a few minutes
 ruff check app eval tests scripts
 ```
 
@@ -419,7 +467,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) lints, runs the suite,
 
 ## Limitations
 
-- **Hindi and Tamil need the hosted services.** Offline recognition gets most words wrong (65.6% and 80.6% WER on 100 FLEURS clips each), and offline answers are the manual's English text after a short notice. Machine-translated repair steps were removed because they were sometimes wrong, and the translation model's licence was non-commercial.
+- **Hindi and Tamil need the hosted services.** Offline Hindi gets about one word in four wrong with the fine-tuned model (27.0% WER; 65.6% without it) and rarely catches a fault code. Offline Tamil gets most words wrong (80.6%). Offline answers are the manual's English text after a short notice. Machine-translated repair steps were removed because they were sometimes wrong, and the translation model's licence was non-commercial.
 - **The default answer backend is extractive**, with the lexical failure mode shown above. Use Gemini or Ollama for answer quality.
 - **For Hindi and Tamil the self-check covers only codes, and numbers written as digits.** A wrongly worded sentence, or a quantity written in words, can get through.
 - **Photos have not been tested on real devices**, only on rendered labels.
