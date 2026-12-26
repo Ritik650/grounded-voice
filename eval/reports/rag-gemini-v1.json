@@ -27,7 +27,14 @@
     "faithful": 0.984,
     "faithful_n": 72,
     "refused_out_of_kb": 1.0,
-    "false_refusals": 0.014
+    "false_refusals": 0.014,
+    "correct_with_new_scoring": {
+     "single": 0.8,
+     "multi": 1.0,
+     "hindi": 1.0,
+     "tamil": 1.0,
+     "all": 0.932
+    }
    },
    "results": [
     {
@@ -3366,7 +3373,14 @@
     "faithful": 0.927,
     "faithful_n": 55,
     "refused_out_of_kb": 1.0,
-    "false_refusals": 0.247
+    "false_refusals": 0.247,
+    "correct_with_new_scoring": {
+     "single": 0.84,
+     "multi": 0.25,
+     "hindi": 0.857,
+     "tamil": 0.714,
+     "all": 0.658
+    }
    },
    "results": [
     {
@@ -5274,7 +5288,14 @@
     "faithful": 0.963,
     "faithful_n": 49,
     "refused_out_of_kb": 1.0,
-    "false_refusals": 0.329
+    "false_refusals": 0.329,
+    "correct_with_new_scoring": {
+     "single": 0.8,
+     "multi": 0.2,
+     "hindi": 0.786,
+     "tamil": 0.643,
+     "all": 0.603
+    }
    },
    "results": [
     {
@@ -7183,7 +7204,14 @@
     "faithful": 0.982,
     "faithful_n": 28,
     "refused_out_of_kb": 1.0,
-    "false_refusals": 0.616
+    "false_refusals": 0.616,
+    "correct_with_new_scoring": {
+     "single": 0.36,
+     "multi": 0.45,
+     "hindi": 0.286,
+     "tamil": 0.286,
+     "all": 0.356
+    }
    },
    "results": [
     {
@@ -8598,7 +8626,14 @@
     "faithful": 0.968,
     "faithful_n": 37,
     "refused_out_of_kb": 1.0,
-    "false_refusals": 0.493
+    "false_refusals": 0.493,
+    "correct_with_new_scoring": {
+     "single": 0.8,
+     "multi": 0.2,
+     "hindi": 0.286,
+     "tamil": 0.286,
+     "all": 0.438
+    }
    },
    "results": [
     {

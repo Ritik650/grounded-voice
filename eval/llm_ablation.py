@@ -15,7 +15,9 @@ quota is gone; a later run repeats only what is missing, since every reply is ca
 A second model then judges each answer:
   faithful  share of the answer's factual claims that the retrieved passages support
   correct   the answer agrees with the gold section (the judge decides) and states every listed
-            fact (code decides; the judge only for a fact that may be there in synonyms)
+            fact. Code looks for the facts. One it does not find may be there in synonyms: the
+            judge then sees the replies of all methods side by side, once per question, so the
+            same wording cannot pass for one method and fail for another.
 Refusals make no claims, so they are left out of `faithful`, and count as wrong for `correct`
 when the question had an answer.
 """
@@ -50,6 +52,9 @@ CACHE = ROOT / "data" / "eval" / "llm-cache"
 RETRY = (429, 500, 502, 503, 504)
 SPACING_S = 4.2  # the free tier allows about 15 requests a minute per model
 
+# "stated" is no longer used: judged one reply at a time, the same wording passed for one method
+# and failed for another, so accept_synonyms decides it. The prompt keeps asking because a new
+# prompt would discard every cached verdict, and a full set is most of a day's free quota.
 JUDGE = """You are checking a voice assistant for repair technicians.
 
 QUESTION: {question}
@@ -75,6 +80,37 @@ Reply with JSON only:
  "problem": "<the first unsupported or contradicting claim, or empty>"}}"""
 
 
+SYNONYMS = """A repair technician asked: {question}
+
+FACT: "{fact}"
+
+Several assistants replied:
+{replies}
+
+Which replies state FACT, in the same words or in clear synonyms? A reply that is only related to
+FACT, or leaves it out, does not. Judge every reply by the same standard: replies that word this
+point alike must get the same verdict.
+
+Reply with JSON only: {{"stating": [<numbers of the replies that state FACT>]}}"""
+
+_CODE = re.compile(rf"\b([A-Z])[\s-]+(\d+|(?:(?:{'|'.join(NUMBER_VALUES)})\b[\s-]*){{1,2}})")
+
+
+def _join_codes(text: str) -> str:
+    """ "F zero four", "F twenty-six" and "E 6" as F04, F26 and E6: replies are written to be
+    spoken, and some spell the codes out."""
+
+    def join(match: re.Match) -> str:
+        letter, number = match.groups()
+        if not number.isdigit():
+            values = [NUMBER_VALUES[w] for w in re.findall(r"[a-z]+", number)]
+            tens = len(values) == 2 and values[0] >= 20
+            number = str(sum(values)) if tens else "".join(map(str, values))
+        return f"{letter}{number} "
+
+    return _CODE.sub(join, text)
+
+
 def _says(word: str, sentence: str) -> bool:
     """One word of a fact, allowing for endings ("heat" in "heating") and spelled-out numbers."""
     if word in NUMBER_VALUES or any(ch.isdigit() for ch in word):
@@ -82,14 +118,19 @@ def _says(word: str, sentence: str) -> bool:
     return any(w.startswith(word.rstrip("s")) for w in re.findall(r"[a-z]+", sentence.lower()))
 
 
-def states(fact: str, answer: str) -> bool:
+def states(fact: str, answer: str, titles: dict[str, str] | None = None) -> bool:
     """Are all the words of a listed fact in one sentence of the answer?
+
+    A fault may be named by its code or by its title in the manual (`titles`, by code).
 
     Not as one phrase: "between the indoor and outdoor units" does state "outdoor unit". A judge
     model asked to do this failed answers that contained the fact word for word.
     """
+    answer = re.sub("printed circuit board", "PCB", _join_codes(answer), flags=re.I)
     wanted = re.findall(r"[a-z]*\d+|[a-z]+", fact.lower())
-    return any(all(_says(w, s) for w in wanted) for s in llm.split_sentences(answer))
+    if any(all(_says(w, s) for w in wanted) for s in llm.split_sentences(answer)):
+        return True
+    return bool(titles and fact in titles) and states(titles[fact], answer)
 
 
 class Gemini:
@@ -200,16 +241,15 @@ def reply_to(plan: Plan, write: Gemini) -> tuple[str | None, str]:
 
 def judge_one(row: dict, plan: Plan, reply: str, kb: KnowledgeBase, judge: Gemini) -> dict:
     gold = "\n\n".join(kb.graph.issues[g].text for g in row["gold"]) or "(none: must be refused)"
-    # Code looks for the listed facts. The judge is asked only about those it did not find,
-    # which may be there in other words.
-    unseen = [f for f in row.get("must_include") or [] if not states(f, reply)]
+    titles = {i.code: i.title for g in row["gold"] if (i := kb.graph.issues[g]).code}
+    missing = [f for f in row.get("must_include") or [] if not states(f, reply, titles)]
     raw = judge(
         JUDGE.format(
             question=row["question"],
             context=plan.context or "(none)",
             gold=gold,
             answer=reply,
-            phrases=json.dumps(unseen),
+            phrases=json.dumps(missing),
         ),
         as_json=True,
     )
@@ -217,19 +257,47 @@ def judge_one(row: dict, plan: Plan, reply: str, kb: KnowledgeBase, judge: Gemin
         verdict = json.loads(raw or "")
         verdict = verdict[0] if isinstance(verdict, list) else verdict
         claims, backed = int(verdict["claims"]), int(verdict["supported"])
-        agrees, stated = bool(verdict["agrees"]), list(verdict["stated"])
+        agrees = bool(verdict["agrees"])
     except (ValueError, KeyError, TypeError, IndexError):
         return {"faithful": None, "correct": None, "problem": "judge gave no usable verdict"}
-    synonyms = [f for f, said in zip(unseen, stated, strict=False) if said is True]
-    missing = [f for f in unseen if f not in synonyms]
     return {
         "faithful": min(1.0, backed / claims) if claims else None,
         "correct": bool(row["gold"]) and agrees and not missing,
         "agrees": agrees,
-        "synonyms": synonyms,
+        "synonyms": [],
         "missing": missing,
         "problem": str(verdict.get("problem") or ""),
     }
+
+
+def accept_synonyms(rows: list[dict], methods: dict[str, list[dict]], judge) -> None:
+    """Settle the facts code did not find, for every method at once. Changes the results."""
+    questions = {row["id"]: row["question"] for row in rows}
+    lacking: dict[tuple[str, str], list[dict]] = {}
+    for results in methods.values():
+        for result in results:
+            for fact in result.get("missing") or []:
+                lacking.setdefault((result["id"], fact), []).append(result)
+
+    def settle(item) -> None:
+        (question, fact), results = item
+        replies = sorted({r["reply"] for r in results})
+        listed = "\n".join(f"{i}. {reply}" for i, reply in enumerate(replies, 1))
+        raw = judge(
+            SYNONYMS.format(question=questions[question], fact=fact, replies=listed), as_json=True
+        )
+        try:
+            stating = {replies[int(i) - 1] for i in json.loads(raw or "")["stating"]}
+        except (ValueError, KeyError, TypeError, IndexError):
+            stating = set()
+        for result in results:
+            if result["reply"] in stating:
+                result["missing"].remove(fact)
+                result["synonyms"].append(fact)
+                result["correct"] = result["agrees"] and not result["missing"]
+
+    for item in lacking.items():  # one at a time: two facts can share a result
+        settle(item)
 
 
 def evaluate(method, rows, kb, agent, write, judge, lock) -> dict:
@@ -260,7 +328,7 @@ def evaluate(method, rows, kb, agent, write, judge, lock) -> dict:
 
     with ThreadPoolExecutor(4) as pool:
         results = list(pool.map(one, rows))
-    return {"summary": summarize(results), "results": results}
+    return {"results": results}
 
 
 def summarize(results: list[dict]) -> dict:
@@ -312,7 +380,12 @@ def main() -> int:
     report = {"answers": write.model, "judge": judge.model, "methods": {}}
     for method in args.methods.split(","):
         report["methods"][method] = evaluate(method, rows, kb, agent, write, judge, lock)
-        print(f"{method:8}", json.dumps(report["methods"][method]["summary"]), flush=True)
+        print(f"{method:8} answered", flush=True)
+    methods = report["methods"]
+    accept_synonyms(rows, {m: methods[m]["results"] for m in methods}, judge)
+    for method, found in methods.items():
+        methods[method] = {"summary": summarize(found["results"]), **found}
+        print(f"{method:8}", json.dumps(methods[method]["summary"]), flush=True)
     report["retries"] = {"answers": dict(write.waits), "judge": dict(judge.waits)}
     print("retries", report["retries"])
     if args.json:
