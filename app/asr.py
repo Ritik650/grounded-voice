@@ -79,6 +79,7 @@ class Transcript:
     avg_logprob: float = 0.0
     no_speech_prob: float = 0.0
     duration_s: float = 0.0
+    typed: bool = False  # typed, tapped or read from a photo: nothing in it was misheard
 
     def __bool__(self) -> bool:
         return bool(self.text.strip())

@@ -63,6 +63,18 @@ PHRASES = {
         "hi": "{code} एक से ज़्यादा डिवाइस पर आता है। आपका डिवाइस कौन सा है, {names}?",
         "ta": "{code} ஒன்றுக்கு மேற்பட்ட சாதனங்களில் உள்ளது. உங்கள் சாதனம் எது, {names}?",
     },
+    # Asked when a spoken code sounds like another one. Answered with yes or no, because the
+    # recogniser would only mishear the code again.
+    "code_check": {
+        "en": "Do you mean {code}, {fault}?",
+        "hi": "क्या आपका मतलब {code}, {fault} है?",
+        "ta": "நீங்கள் சொல்வது {code}, {fault} தானே?",
+    },
+    "code_unsure": {
+        "en": "Then I am not sure which code it is. You can type it, or tell me what the machine is doing.",
+        "hi": "तो मुझे पक्का नहीं पता कि कौन सा कोड है। आप कोड टाइप कर सकते हैं, या बताइए कि मशीन में क्या हो रहा है।",
+        "ta": "அப்படியானால் எந்தக் குறியீடு என்று எனக்குத் தெரியவில்லை. அதைத் தட்டச்சு செய்யலாம், அல்லது இயந்திரத்தில் என்ன நடக்கிறது என்று சொல்லுங்கள்.",
+    },
     "repeat": {
         "en": "Sorry, I didn't catch that. Could you repeat it?",
         "hi": "माफ़ कीजिए, मैं ठीक से सुन नहीं पाया। क्या आप दोबारा बोलेंगे?",
@@ -121,6 +133,22 @@ DEVICE_NAMES = {
     "washer": {"hi": "वॉशिंग मशीन", "ta": "வாஷிங் மெஷின்"},
     "router": {"hi": "राउटर", "ta": "ரூட்டர்"},
 }
+# Short names for the faults `code_check` asks about, by hand like the phrases.
+FAULT_NAMES = {
+    "F06": {"en": "blocked drum", "hi": "ड्रम का अटकना", "ta": "டிரம் அடைப்பு"},
+    "F60": {
+        "en": "control unit failure",
+        "hi": "कंट्रोल यूनिट की ख़राबी",
+        "ta": "கண்ட்ரோல் யூனிட் பழுது",
+    },
+}
+# Yes and no, as people say them and as the recognisers write them.
+_POLITE = r"(?:(?:जी|जे|oh|um|well|that'?s|that is|it'?s|it is)[\s,]+)?"
+_NO = r"no|nope|nah|not|wrong|नहीं|नही|नहिं|नहि|नाई|ना|न|नो|ग़लत|गलत|இல்லை|இல்ல|தவறு|நோ"
+_YES = (
+    r"yes|yeah|yep|yup|right|correct|ok|okay|sure|haan|han|ha|हाँ|हां|हा|हाँजी|हांजी|जी|यस|येस|सही"
+    r"|ठीक है|बिल्कुल|बिलकुल|ஆமாம்|ஆமா|ஆம்|சரி|யெஸ்"
+)
 OR = {"en": " or the ", "hi": " या ", "ta": " அல்லது "}
 
 # The words routing depends on, by hand. This is vocabulary, not translation: it lets the
@@ -150,6 +178,21 @@ def gloss(text: str) -> str:
         if re.search(unicodedata.normalize("NFC", pattern), text)
     ]
     return f"{text} ({', '.join(words)})" if words else text
+
+
+def yes_or_no(text: str) -> bool | None:
+    """How an answer to a yes-or-no question begins, in any language; None if neither way."""
+    text = unicodedata.normalize("NFC", text.lower().strip(" .,!?।\"'“”"))
+    for words, answer in ((_NO, False), (_YES, True)):  # "जी नहीं" is a no
+        words = unicodedata.normalize("NFC", words)
+        if re.match(rf"{_POLITE}(?:{words})(?=$|[\s.,!?।])", text):
+            return answer
+    return None
+
+
+def fault_name(code: str, title: str, language: str) -> str:
+    names = FAULT_NAMES.get(code, {})
+    return names.get(language) or names.get("en") or f"{title[0].lower()}{title[1:]}"
 
 
 def device_name(category: str, language: str) -> str:

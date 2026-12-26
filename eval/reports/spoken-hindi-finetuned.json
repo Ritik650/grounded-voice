@@ -1,8 +1,9 @@
 {
  "hindi_model": "whisper-small-hi",
+ "voice": "synthetic",
  "clips": 20,
  "codes_said": 10,
- "codes_right": 2,
+ "codes_right": 8,
  "codes_wrong_or_invented": 1,
  "heard_as_hindi": 20,
  "wer": 0.3041,
@@ -29,7 +30,9 @@
    "question": "डाइकिन एसी पर E7 एरर का क्या मतलब है?",
    "heard": "डायकिन ऐसी पर ईसात एरर का क्या मतलब है.",
    "language": "hi",
-   "right": [],
+   "right": [
+    "E7"
+   ],
    "wrong": [],
    "ms": 6506
   },
@@ -85,7 +88,9 @@
    "question": "एसी में U4 एरर आ रहा है, क्या करूँ?",
    "heard": "ऐसी में यूचार एरर आरहा है, क्या करों?",
    "language": "hi",
-   "right": [],
+   "right": [
+    "U4"
+   ],
    "wrong": [],
    "ms": 6148
   },
@@ -93,7 +98,9 @@
    "question": "वॉशर पर F36 दिख रहा है",
    "heard": "वॉसर पर एफ़छत्ती स्तिखा है.",
    "language": "hi",
-   "right": [],
+   "right": [
+    "F36"
+   ],
    "wrong": [],
    "ms": 6098
   },
@@ -143,7 +150,9 @@
    "question": "एरर कोड E7 का क्या मतलब है?",
    "heard": "एररकोर्ड ईसात का क्या मतलब है?",
    "language": "hi",
-   "right": [],
+   "right": [
+    "E7"
+   ],
    "wrong": [],
    "ms": 6110
   },
@@ -169,7 +178,9 @@
    "question": "एरर कोड F13 का क्या मतलब है?",
    "heard": "एरर कोड अफ़ 13 का क्या मतलब है.",
    "language": "hi",
-   "right": [],
+   "right": [
+    "F13"
+   ],
    "wrong": [],
    "ms": 5906
   },
@@ -187,7 +198,9 @@
    "question": "एरर कोड E3 का क्या मतलब है?",
    "heard": "यररकोड़ई तीन का क्या मतलब है?",
    "language": "hi",
-   "right": [],
+   "right": [
+    "E3"
+   ],
    "wrong": [],
    "ms": 6287
   }

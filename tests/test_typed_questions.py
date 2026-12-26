@@ -15,6 +15,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import server
+from app.agent import CodeCheck, SessionState
+from app.asr import Transcript
 from app.config import settings
 from app.limits import DAY_FULL, VISITOR_FULL, QuestionLimit, visitor_address
 from app.manuals import ManualGraph
@@ -149,6 +151,34 @@ def test_choosing_the_device_answers_the_first_question(ws):
 
     _, replies = _ask(ws, "washer")
     assert [f["code"] for f in replies[0]["faults"]] == ["F03"]
+
+
+def test_a_spoken_f6_is_confirmed_by_tapping_a_code(ws, monkeypatch):
+    # Typed, F6 is taken at its word. Here the same words arrive as if they had been heard.
+    _, typed = _ask(ws, "F6 का क्या मतलब है?")
+    assert [f["code"] for f in typed[0]["faults"]] == ["F06"]
+
+    monkeypatch.setattr(server, "Transcript", lambda *a, typed, **kw: Transcript(*a, **kw))
+    _, asked = _ask(ws, "F6 का क्या मतलब है?")
+    assert asked[0]["text"].startswith("क्या आपका मतलब F06")
+    assert asked[0]["options"] == ["F06", "F60"] and not asked[0]["faults"]
+
+    final, replies = _ask(ws, "F60", language="hi")
+    assert final["language"] == "hi"
+    assert [f["code"] for f in replies[0]["faults"]] == ["F60"]
+
+
+def test_a_short_answer_is_heard_in_the_language_of_the_question():
+    """Spoken alone, "हाँ" was detected as English and written "Ah"."""
+    session = server.Session.__new__(server.Session)
+    session.state = SessionState()
+    second = 1000 // settings.frame_ms
+    assert session._expected_language(second) is None, "nothing was asked"
+    session.state.check = CodeCheck("F6 का क्या मतलब है?", "hi", "F6", [])
+    assert session._expected_language(second) == "hi"
+    assert session._expected_language(4 * second) is None, "long enough to be a new question"
+    session.state.check.language = "en"
+    assert session._expected_language(second) is None
 
 
 def test_hush_stops_the_voice_but_keeps_the_place_in_a_guide(ws):

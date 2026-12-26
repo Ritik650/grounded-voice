@@ -1,8 +1,9 @@
 {
  "hindi_model": "small",
+ "voice": "synthetic",
  "clips": 20,
  "codes_said": 10,
- "codes_right": 0,
+ "codes_right": 1,
  "codes_wrong_or_invented": 0,
  "heard_as_hindi": 20,
  "wer": 0.3851,
@@ -85,7 +86,9 @@
    "question": "एसी में U4 एरर आ रहा है, क्या करूँ?",
    "heard": "अजी में यूचार एरर आरहा है क्या करूं?",
    "language": "hi",
-   "right": [],
+   "right": [
+    "U4"
+   ],
    "wrong": [],
    "ms": 3872
   },

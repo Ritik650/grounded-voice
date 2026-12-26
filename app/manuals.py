@@ -232,6 +232,26 @@ class ManualGraph:
             return exact
         return [i for i in coded if _loose(i.code) == _loose(code)]
 
+    def sound_alikes(self, text: str) -> tuple[str, list[Issue]] | None:
+        """A code in `text` that may be a misheard one, and the faults it can stand for.
+
+        A recogniser writes "F six" and "F sixty" both as F6. That matters when one device has
+        both F06 and F60. A code written "F06" had its zero heard, so it is not in doubt.
+        """
+        text = self._without_models(text)
+        codes = _codes(text)
+        for code in codes:
+            if not re.fullmatch(r"[A-Z][1-9]", code):
+                continue
+            for issue in self.link(text).issues:
+                if not issue.code or _loose(issue.code) != code:
+                    continue
+                for other in self.issues.values():
+                    if other.device == issue.device and other.code == f"{code}0":
+                        # Someone who names both can tell them apart.
+                        return None if other.code in codes else (code, [issue, other])
+        return None
+
     def category_of(self, issue: Issue) -> str:
         return self.graph.nodes[("device", issue.device)]["category"]
 
@@ -247,6 +267,11 @@ class ManualGraph:
     def shared_parts(self, issues: list[Issue]) -> list[str]:
         common = set.intersection(*({p.lower() for p in i.parts} for i in issues))
         return [p for p in issues[0].parts if p.lower() in common]
+
+
+def replace_code(text: str, old: str, new: str) -> str:
+    """`text` with the code `old`, however it is spaced, written as `new`."""
+    return _CODE.sub(lambda m: new if _codes(m.group(0)) == [old] else m.group(0), text)
 
 
 def _codes(text: str) -> list[str]:

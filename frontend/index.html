@@ -558,7 +558,7 @@ function beginAnswer(turn, msg) {
     addSentence(turn, msg.text);
     for (const option of msg.options || []) {
       const label = option[0].toUpperCase() + option.slice(1);
-      turn.actions.append(button(label, () => ask(option, { shown: label })));
+      turn.actions.append(button(label, () => ask(option, { shown: label, keepLanguage: true })));
     }
   }
   turn.links.replaceChildren(...(msg.links || []).filter((l) => l.url.startsWith("https://")).map(manualLink));
@@ -605,13 +605,13 @@ function problem(text) {
 
 // ---------- asking ----------
 
-function ask(text, { nav = false, shown = text } = {}) {
+function ask(text, { nav = false, shown = text, keepLanguage = nav } = {}) {
   text = text.trim();
   if (!text) return;
   begin("final");
   if (!nav) { newSubject(); S.turn = addTurn(shown); }
-  // A tap on "next" has no script to tell its language by, so say which one we are in.
-  transmit(nav ? { type: "text", text, language: S.lang } : { type: "text", text });
+  // A tap on "next" or "F06" has no script to tell its language by, so say which one we are in.
+  transmit(keepLanguage ? { type: "text", text, language: S.lang } : { type: "text", text });
 }
 
 const newSubject = () => { S.codes = []; S.detail = ""; };

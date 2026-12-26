@@ -108,16 +108,13 @@ Whisper `small`, fine-tuned with LoRA on the FLEURS Hindi training split (2,115 
 | FLEURS, word error rate | 65.6% [58.4, 74.2] | **27.0%** [24.1, 30.2] |
 | FLEURS, character error rate | 30.6% [25.8, 36.5] | **10.9%** [8.6, 13.6] |
 | Spoken questions, word error rate | 38.5% [31.1, 47.9] | 30.4% [22.6, 38.6] |
-| Fault codes right, of the 10 spoken | 0 | **2** |
-| Wrong fault codes | 0 | 1 |
 | Decode time per question, median | **3.8 s** | 6.2 s |
 | Memory of all the speech models | **0.6 GB** | 0.9 GB |
 | Live app: you stop talking, then the answer, median | **5.5 s** (4.4-6.8) | 6.3 s (5.7-7.7) |
-| Live app, the same questions: codes right / wrong | 1 / 0 | 3 / 0 |
 
-- **It is still not good enough for fault codes.** 7 of the 10 were not recognised as a code at all, and the assistant then asks to repeat, says it does not know, or can answer about something else. For Hindi, use Sarvam.
-- **The counts move by one or two between runs,** because the live app hears slightly different audio around each question. Ten codes are too few for more than a rough picture.
-- **One code came out wrong.** F60 was heard as F6. The washer manual has an F06, and the assistant treats F6 and F06 as the same code, because that is how people say it. So it answers about F06, a blocked drum, and names it in the reply.
+- **There is no fair score for fault codes yet.** The fine-tuned model usually hears a code but joins it up ("ईसात" for E7), so [app/quantities.py](app/quantities.py) now reads joined codes too. With that it gets 8 of these 10 right and 1 wrong, and `small` gets 1 right. But the rule was written from these same ten codes, so 8 of 10 only says that it does what it was written for. The score will come from 20 new questions about the other codes, in a real voice: `python -m eval.record_codes`, then `python -m eval.spoken_codes --recorded`.
+- **The rule does not touch ordinary text.** It changed nothing in the 418 FLEURS test sentences, in what either model wrote for them, in the 2,780 lines of the three FLEURS transcript files, or in a list of 7,047 Hindi words and word pieces.
+- **F60 is sometimes heard as F6.** The washer has both F06 and F60, so a spoken F6 is now answered with "Do you mean F06, blocked drum?". After a no it offers F60. It does not ask you to say the code again, because it would be misheard again. Both codes are also buttons. A typed F6 still means F06.
 - **It is slower because two models listen.** Fine-tuning damaged the model's sense of language: it takes 54 of 100 Tamil clips for another language. So `small` still decides the language, and then the fine-tuned model starts again from the audio.
 - On Windows each speech model also sets aside about 2 GB of swap space that it does not use.
 - The 20 questions are read by a synthetic voice, and FLEURS is read speech from clean recordings. Neither is a technician next to a running machine.
@@ -129,7 +126,7 @@ Whisper `small`, fine-tuned with LoRA on the FLEURS Hindi training split (2,115 
 | Full test split, 418 clips: WER | 82.4% [73.5, 92.9] | 25.5% [24.3, 26.7] |
 | Full test split: CER | 48.4% [41.5, 56.2] | 9.2% [8.5, 9.8] |
 | First 100 clips: WER | 82.1% [64.8, 102.8] | 25.7% [23.1, 28.6] |
-| Fault codes right / wrong, of 10 | 0 / 0 | 3 / 1 |
+| Fault codes right / wrong, of 10, before joined codes were read | 0 / 0 | 3 / 1 |
 
 The "before" figure is higher here than in the app because plain decoding lets the old model repeat itself. On one 13-word sentence it wrote 148 words. The fixed language makes no difference: the app also detected Hindi on all 100 clips.
 
@@ -424,6 +421,7 @@ Each turn runs a small LangGraph state machine ([app/agent.py](app/agent.py)):
 | lookup | a fault code, or "which codes need part X" | graph traversal |
 | guide | "walk me through it", then next / repeat / back / stop | one step at a time, position kept per session |
 | ticket | "create a service ticket" | appended to `data/tickets.jsonl`, a stand-in for a real ticketing API |
+| confirm | a spoken code that sounds like another on the same device (F6 for F06 or F60) | asks "do you mean F06, blocked drum?", and offers the other after a no |
 | clarify | a code two devices share (F3 and F03 sound the same), or a code that was misheard | asks which device, or asks you to repeat it |
 | search | anything else | hybrid search, retried more widely if empty |
 | refuse | an unknown brand or code, or nothing close enough | says it does not know |
@@ -455,7 +453,7 @@ Every fault and every repair step carries the page of the official manual it cam
 ## Testing
 
 ```bash
-pytest tests/ -v          # 265 tests, a few minutes
+pytest tests/ -v          # 308 tests, a few minutes
 ruff check app eval tests scripts
 ```
 
@@ -467,7 +465,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) lints, runs the suite,
 
 ## Limitations
 
-- **Hindi and Tamil need the hosted services.** Offline Hindi gets about one word in four wrong with the fine-tuned model (27.0% WER; 65.6% without it) and rarely catches a fault code. Offline Tamil gets most words wrong (80.6%). Offline answers are the manual's English text after a short notice. Machine-translated repair steps were removed because they were sometimes wrong, and the translation model's licence was non-commercial.
+- **Hindi and Tamil need the hosted services.** Offline Hindi gets about one word in four wrong with the fine-tuned model (27.0% WER; 65.6% without it) and can mishear a fault code. Offline Tamil gets most words wrong (80.6%). Offline answers are the manual's English text after a short notice. Machine-translated repair steps were removed because they were sometimes wrong, and the translation model's licence was non-commercial.
 - **The default answer backend is extractive**, with the lexical failure mode shown above. Use Gemini or Ollama for answer quality.
 - **For Hindi and Tamil the self-check covers only codes, and numbers written as digits.** A wrongly worded sentence, or a quantity written in words, can get through.
 - **Photos have not been tested on real devices**, only on rendered labels.

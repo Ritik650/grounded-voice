@@ -66,20 +66,59 @@ _INDIC_CODE = re.compile(
 )
 
 
+# The fine-tuned Hindi model often writes a code as one word: "ईसात", "ई-साथ", "एफ़छत्ती". Only
+# a whole word that is a letter and a number counts, and some readings are left out:
+#   - वन and एट, because सीवन is a seam and सीएट a brand of tyre;
+#   - F with साथ, which can be a misheard सात (7) or साठ (60).
+_JOINED_NUMBERS = {
+    name: digits
+    for name, digits in _DIGIT_NAMES.items()
+    if "\u0900" <= name <= "\u097f" and name not in ("वन", "एट")
+} | _names({"7": "साथ", "36": "छत्ती"})
+_JOINED_LETTERS = {n: v for n, v in _LETTER_NAMES.items() if "\u0900" <= n <= "\u097f"}
+
+
+def _any(names) -> str:
+    return "|".join(sorted(names, key=len, reverse=True))
+
+
+_NUMBER = rf"(\d{{1,2}}(?!\d)|(?:{_any(_JOINED_NUMBERS)})(?![{_INDIC}]))"
+_JOINED_CODE = re.compile(rf"(?<![A-Za-z{_INDIC}])({_any(_JOINED_LETTERS)})-?(?=\D){_NUMBER}")
+# "कोड़ई तीन": the letter has stuck to the word for "code" instead.
+_STUCK_CODE = re.compile(rf"(?<=कोड)(\u093c?)({_any(_JOINED_LETTERS)})[\s-]*{_NUMBER}")
+# अफ़ is how that model hears F. It is no letter's name, so it needs digits after it.
+_HEARD_F = re.compile(rf"(?<![A-Za-z{_INDIC}])अफ\u093c?[\s-]*(?=\d{{1,2}}(?!\d))")
+
+
 def latin_codes(text: str) -> str:
     """`text` with codes that are spelled out in Hindi or Tamil written like E7."""
 
     def latin(match: re.Match) -> str:
         letter, number = match.groups()
         if number[0].isdigit():
-            digits, tail = "".join(str(unicodedata.digit(ch)) for ch in number), ""
+            digits, tail = _ascii(number), ""
         else:
             digits = "".join(_DIGIT_NAMES[word] for word in number.split())
             tail = " " if number[-1].isspace() else ""
         return f"{_LETTER_NAMES.get(letter, letter.upper())}{digits}{tail}"
 
+    def joined(match: re.Match) -> str:
+        *before, name, number = match.groups()
+        letter = _JOINED_LETTERS[name]
+        if letter == "F" and number == "साथ":
+            return match.group(0)
+        code = letter + (_JOINED_NUMBERS.get(number) or _ascii(number))
+        return f"{before[0]} {code}" if before else code
+
     text = unicodedata.normalize("NFC", text)
-    return _INDIC_CODE.sub(latin, text) if re.search(f"[{_INDIC}]", text) else text
+    if not re.search(f"[{_INDIC}]", text):
+        return text
+    text = _STUCK_CODE.sub(joined, _HEARD_F.sub("F", text))
+    return _INDIC_CODE.sub(latin, _JOINED_CODE.sub(joined, text))
+
+
+def _ascii(digits: str) -> str:
+    return "".join(str(unicodedata.digit(ch)) for ch in digits)
 
 
 def numbers_in(text: str) -> set[str]:
