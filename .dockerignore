@@ -7,6 +7,8 @@
 **/__pycache__
 data/eval
 data/photos
+data/recordings
 demo
 _site
 tests
+training

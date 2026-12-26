@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from .audio import load_audio
-from .config import settings
+from .config import model_source, settings
 from .language import detect_text_language
 
 try:
@@ -79,6 +79,7 @@ class Transcript:
     avg_logprob: float = 0.0
     no_speech_prob: float = 0.0
     duration_s: float = 0.0
+    typed: bool = False  # typed, tapped or read from a photo: nothing in it was misheard
 
     def __bool__(self) -> bool:
         return bool(self.text.strip())
@@ -107,8 +108,10 @@ class ASR:
         self.compute_type = compute_type or settings.asr_compute_type
         if self.device == "cuda":
             _expose_cuda_libraries()
+        source, revision = model_source(self.model_size)
         self.model = _CachingWhisper(
-            self.model_size,
+            source,
+            revision=revision,
             device=self.device,
             compute_type=self.compute_type,
             num_workers=1,
@@ -214,15 +217,19 @@ class ASR:
 
 
 class RoutedASR(ASR):
-    """Fast path for English, the multilingual model for everything else.
+    """Fast path for English, a fine-tuned model for Hindi, the multilingual one for the rest.
 
     Only a confident "English" is trusted from the router. Any other verdict, or a
-    hesitant one, goes to the larger model, which detects the language itself.
+    hesitant one, goes to the larger model, which detects the language itself. The Hindi
+    model cannot do that: fine-tuning left it hearing half of all Tamil as another language.
     """
+
+    english: ASR | None = None
+    router: ASR | None = None
+    hindi: ASR | None = None
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.english = self.router = None
         if settings.asr_english_model and self.multilingual and settings.asr_language == "auto":
             self.english = ASR(
                 settings.asr_english_model,
@@ -231,6 +238,15 @@ class RoutedASR(ASR):
                 window_s=settings.asr_english_window_s,
             )
             self.router = ASR(settings.asr_router_model, self.device, self.compute_type)
+        if settings.asr_hindi_model and self.multilingual and "hi" in settings.languages:
+            try:  # it is downloaded on the first start
+                self.hindi = ASR(settings.asr_hindi_model, self.device, self.compute_type)
+            except Exception as exc:
+                log.warning(
+                    "The Hindi model could not be loaded (%s); using %s for Hindi.",
+                    type(exc).__name__,
+                    self.model_size,
+                )
 
     def route(self, audio: np.ndarray) -> str | None:
         if not self.router or audio.size < settings.sample_rate // 10:
@@ -242,6 +258,17 @@ class RoutedASR(ASR):
         """`language="en"` skips detection, for a caller that has already routed this turn."""
         if (language or self.route(audio)) == "en" and self.english:
             return self.english.transcribe(audio, *args, language="en", **kwargs)
+        if self.hindi and audio.size >= settings.sample_rate // 10:
+            prob = 1.0
+            if language is None:  # the encoder pass is kept, so Tamil pays for it only once
+                self.model.window_frames = None
+                language, prob = self.detect_language(audio.astype(np.float32, copy=False))
+            if language == "hi":
+                heard = self.hindi.transcribe(audio, *args, language="hi", **kwargs)
+            else:
+                heard = super().transcribe(audio, *args, language=language, **kwargs)
+            heard.language_prob = prob
+            return heard
         return super().transcribe(audio, *args, language=language, **kwargs)
 
 

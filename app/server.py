@@ -25,7 +25,7 @@ Server -> client
   {"type": "reply", "text"}   one per sentence; the first also has "sources", "route",
                               "links" to pages of the official manual, and for the screen:
                               "faults" cited, "step" as [position, total] while guiding,
-                              "options" when it asks which device is meant
+                              "options" when it asks which device or fault code is meant
   {"type": "audio_start", "sample_rate"}   binary frames follow, at *this* rate
   binary                      PCM16LE mono TTS audio. In Hindi and Tamil a short "checking the
                               manual" may come before the first "reply"
@@ -75,6 +75,7 @@ from .vision import read_photo
 
 log = logging.getLogger(__name__)
 FRONTEND_DIR = ROOT / "frontend"
+SHORT_ANSWER_S = 2.0  # "हाँ" or "नहीं, दूसरा"; a new question takes longer to say
 MAX_TEXT_CHARS = 400  # a typed question; anything longer is not one
 
 
@@ -349,9 +350,8 @@ class Session:
             seg.speech_frames * settings.frame_ms >= settings.asr_router_seconds * 1000
             or seg.silence_ms >= settings.asr_early_ms
         ):
-            self._routed = asyncio.create_task(
-                asyncio.to_thread(self.assistant.asr.route, seg.current_audio)
-            )
+            expected = self._expected_language(seg.speech_frames)
+            self._routed = asyncio.create_task(self._language_of(seg.current_audio, expected))
         if self._routed is None or not self._routed.done() or self._routed.exception():
             return
         language = self._routed.result()
@@ -361,6 +361,16 @@ class Session:
             return
         task = asyncio.create_task(self._decode(seg.current_audio, language))
         self._early = (seg.speech_frames, task)
+
+    def _expected_language(self, speech_frames: int) -> str | None:
+        """The language of a yes or no we are waiting for. One word is too little to detect it
+        by: a lone "हाँ" was taken for English and written "Ah"."""
+        check = self.state.check
+        short = 0 <= speech_frames * settings.frame_ms <= SHORT_ANSWER_S * 1000
+        return check.language if check and short and check.language != "en" else None
+
+    async def _language_of(self, audio, expected: str | None) -> str | None:
+        return expected or await asyncio.to_thread(self.assistant.asr.route, audio)
 
     async def _decode(self, audio, language: str | None) -> tuple[Transcript, dict[str, float]]:
         trace = Trace(label="asr")
@@ -430,7 +440,7 @@ class Session:
                 with contextlib.suppress(Exception):
                     heard, stages = await early[1]
             if heard is None:
-                language = None
+                language = self._expected_language(speech_frames)
                 if routed:
                     with contextlib.suppress(Exception):
                         language = await routed
@@ -466,7 +476,7 @@ class Session:
             await self.send_json({"type": "error", "message": str(exc)})
             return
         await self.send_json({"type": "photo", "seen": sighting.seen})
-        asked = Transcript(sighting.question, language=self.language)
+        asked = Transcript(sighting.question, language=self.language, typed=True)
         unclear = None if sighting.question else "photo_unclear"
         self._response = asyncio.create_task(self.respond(asked, trace, unclear))
 
@@ -483,7 +493,7 @@ class Session:
         await self.send_json(
             {"type": "final", "text": text, "language": language, "confident": True}
         )
-        asked = Transcript(text, language=language)
+        asked = Transcript(text, language=language, typed=True)
         self._response = asyncio.create_task(self.respond(asked, Trace(label="text_turn")))
 
     # -- output ---------------------------------------------------------------
@@ -501,6 +511,7 @@ class Session:
             state=self.state,
             language=heard.language,
             on_plan=self._remember_plan,
+            spoken=not heard.typed,
         )
 
     def _remember_plan(self, plan) -> None:

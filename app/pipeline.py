@@ -160,10 +160,13 @@ class VoiceAssistant:
         state: SessionState | None = None,
         attempt: int = 0,
         language: str | None = None,
+        spoken: bool = False,
     ) -> Plan:
         """Let the agent decide what this turn needs, retrieval included."""
         with trace.stage("retrieval"):
-            plan = self.agent.plan(question, state, history, self.llm_backend, attempt, language)
+            plan = self.agent.plan(
+                question, state, history, self.llm_backend, attempt, language, spoken
+            )
         log_retrieval(question, plan.chunks)
         return plan
 
@@ -237,7 +240,7 @@ class VoiceAssistant:
         links: list[dict[str, str]] = []
         route = "repeat"
         if heard.confident:
-            plan = self.plan(transcript, trace)
+            plan = self.plan(transcript, trace, spoken=True)
             with trace.stage("llm"):
                 reply = " ".join(self.sentences(plan, trace))
             sources, route, links = plan.sources, plan.route, plan.links
@@ -281,6 +284,7 @@ class VoiceAssistant:
         state: SessionState | None = None,
         language: str | None = None,
         on_plan: Callable[[Plan], None] | None = None,
+        spoken: bool = False,
     ) -> Iterator[tuple[str, AudioFrame | None]]:
         """M2: sentence-by-sentence generation, each sentence synthesized as it lands.
 
@@ -292,13 +296,14 @@ class VoiceAssistant:
         `history` and `state` belong to the WebSocket session, so memory is per
         connection. `language` overrides the reply language, for turns whose text the user
         did not say (a photo in a Hindi conversation). `on_plan` is told the agent's decision before the first sentence.
+        `spoken`: the question was heard, not typed, so a code in it may be misheard.
         """
         trace = trace or Trace(label="stream_turn")
         spoken_in = language or llm.detect_text_language(question)
         timed: dict[str, float] = {}
 
         def answer() -> Iterator[str]:
-            plan = self.plan(question, trace, history, state, language=language)
+            plan = self.plan(question, trace, history, state, language=language, spoken=spoken)
             if on_plan:
                 on_plan(plan)
             timed["planned"] = time.perf_counter()

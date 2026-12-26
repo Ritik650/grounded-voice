@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import json
+import unicodedata
 
 import pytest
 
 from app import llm
 from app.agent import Agent, SessionState, supported
 from app.config import settings
-from app.language import phrase
+from app.language import phrase, yes_or_no
 from app.manuals import ManualGraph
 from app.quantities import latin_codes, numbers_in
 from app.rag import KnowledgeBase
@@ -355,6 +356,29 @@ def test_a_misheard_code_is_asked_for_again(agent, question, language):
     assert plan.route == "clarify" and plan.text == phrase("repeat", language)
 
 
+@pytest.mark.parametrize(
+    ("question", "language"),
+    [
+        ("F7 के लिए कौन सा पार्ट चाहिए?", "hi"),
+        ("एरर कोड F61 का क्या मतलब है?", "hi"),
+        ("वॉशर पर एफ 7 दिख रहा है", "hi"),
+        ("F7 के लिए टिकट बनाओ", "hi"),
+        ("Create a service ticket for F7", "en"),
+        ("F7 on the washer", "en"),
+    ],
+)
+@pytest.mark.parametrize("earlier", [None, "What does E7 mean?", "What does F3 mean?"])
+def test_a_code_in_no_manual_is_refused_whatever_was_said_before(
+    agent, question, language, earlier
+):
+    session = SessionState()
+    if earlier:
+        agent.plan(earlier, session)
+    plan = agent.plan(question, session, language=language)
+    assert plan.route == "refuse" and plan.text == phrase("no_context", language)
+    assert plan.issues == [] and not agent.tickets.path.exists()
+
+
 def test_repair_steps_are_not_started_for_a_device_nobody_named(agent):
     assert agent.plan("How do I fix a cracked phone screen?").route != "guide"
     assert agent.plan("How do I fix the washer, it will not drain?").route == "guide"
@@ -387,3 +411,207 @@ def test_a_code_spelled_out_in_an_answer_is_still_checked():
     context = "E8: Input overcurrent. The outdoor unit draws too much current."
     assert supported("ஈ எட்டு பிழை என்பது உள்ளீடு அதிக மின்னோட்டம் ஆகும்.", context)
     assert not supported("ஈ ஏழு பிழை என்பது உள்ளீடு அதிக மின்னோட்டம் ஆகும்.", context)
+
+
+@pytest.mark.parametrize(
+    ("heard", "written"),
+    [
+        ("डायकिन ऐसी पर ईसात एरर", "डायकिन ऐसी पर E7 एरर"),
+        ("एरर कोड ई-साथ का", "एरर कोड E7 का"),
+        ("ऐसी में यूचार एरर", "ऐसी में U4 एरर"),
+        ("वॉसर पर एफ़छत्ती स्तिखा है", "वॉसर पर F36 स्तिखा है"),
+        ("यररकोड़ई तीन का क्या", "यररकोड़ E3 का क्या"),
+        ("एरर कोड अफ़ 13 का", "एरर कोड F13 का"),
+        ("वॉशर पर एफ़छब्बीस।", "वॉशर पर F26।"),
+        ("एफ़ट्वेंटी सिक्स आया", "F26 आया"),
+        ("एफट्वेंटीनाइन का", "F29 का"),
+    ],
+)
+def test_codes_the_hindi_model_joins_up_are_read(heard, written):
+    assert latin_codes(heard) == unicodedata.normalize("NFC", written)
+
+
+@pytest.mark.parametrize(
+    ("heard", "code"),
+    [
+        ("एफ ट्वेंटी", "F20"),
+        ("एफ ट्वेंटी सिक्स", "F26"),
+        ("एफ़ ट्वेन्टी-नाइन", "F29"),
+        ("एफ एटीन", "F18"),
+        ("एफ थर्टीन", "F13"),
+        ("एफ थर्टी सिक्स", "F36"),
+        ("एफ सिक्सटी", "F60"),
+        ("एफ सिक्स", "F6"),
+        ("एफ ज़ीरो फ़ाइव", "F05"),
+        ("एफ ज़ीरो फ़ोर", "F04"),
+        ("एफ ओ फाईव", "F05"),
+        ("एफ ज़ीरो पाच", "F05"),
+        ("ई छै", "E6"),
+        ("ई ऐट", "E8"),
+        ("सी नाईन", "C9"),
+        ("एफ ऐटीन", "F18"),
+        ("एफ अठारा", "F18"),
+        ("एफ छब्बिस", "F26"),
+        ("एफ उनत्तीस", "F29"),
+        ("एफ उन्नतीस", "F29"),
+        ("एफ ट्वेंटी नाईन", "F29"),
+        ("इ वन", "E1"),
+        ("इ 6", "E6"),
+        ("एफ ज़ीरो फाइव", "F05"),
+        ("एफज़ीरो पांच", "F05"),
+        ("एफ ओ फाइव", "F05"),
+        ("एफओ थ्री", "F03"),
+        ("यूए", "UA"),
+        ("यू ए", "UA"),
+        ("यू-ए", "UA"),
+    ],
+)
+def test_codes_said_with_english_numbers_are_read(heard, code):
+    assert latin_codes(f"मशीन पर {heard} का मतलब") == f"मशीन पर {code} का मतलब"
+    assert latin_codes(f"{heard} एरर") == f"{code} एरर"
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        *((no, False) for no in ("बिल्कुल नहीं", "सही नहीं है", "ok no", "சரி இல்லை", "சரியில்லை")),
+        *((no, False) for no in ("यह नहीं है", "ये नहीं", "वो नहीं", "ठीक नहीं है", "ऐसा नहीं है")),
+        *((no, False) for no in ("this is not it", "not this", "जी, बिल्कुल नहीं", "Yes, no.")),
+        *((yes, True) for yes in ("बिल्कुल", "बिल्कुल सही", "सही है", "ठीक है", "சரி", "ok yes")),
+        *((new, None) for new in ("पानी नहीं आ रहा", "ड्रम नहीं घूम रहा", "यह क्या है", "ठीक कैसे करें")),
+    ],
+)
+def test_a_firm_no_is_not_a_yes(text, answer):
+    assert yes_or_no(text) is answer
+
+
+@pytest.mark.parametrize("new", ["पानी नहीं आ रहा", "ड्रम नहीं घूम रहा"])
+def test_a_fault_with_no_in_it_is_a_new_question(agent, new):
+    session = SessionState()
+    _say(agent, session, "F6 का क्या मतलब है?")
+    assert _say(agent, session, new).route != "confirm" and session.check is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "यू ए ई में रहता हूँ",
+        "यूएई की मशीन",
+        "यूएस में",
+        "टेन मिनट",
+        "ओ पांच लोग",
+        "एफ ओ के",
+        "जीवन में सीवन और सेवन",
+        "अचार बीस लोगों के लिए",
+        "सीएट का टायर",
+        "सीऐट का टायर",
+        "सिर्फ़ 13 दिन",
+        "अफ़सोस है",
+        "एसी के साथ सात दिन",
+        "एकसात यूचारा ईसातवां",  # only whole words
+        "एफ़साथ",  # 7 or 60: not for us to guess
+        "कोड़ा तीन बार",
+    ],
+)
+def test_ordinary_words_are_not_joined_codes(text):
+    assert latin_codes(text) == unicodedata.normalize("NFC", text)
+
+
+def _say(agent, session, text, language="hi"):
+    return agent.plan(text, session, language=language, spoken=True)
+
+
+F06_HI = "क्या आपका मतलब F06, ड्रम का अटकना है?"
+F60_HI = "क्या आपका मतलब F60, कंट्रोल यूनिट की ख़राबी है?"
+
+
+def test_a_spoken_f6_is_checked_with_yes_or_no(agent):
+    plan = _say(agent, SessionState(), "What does F6 mean?", "en")
+    assert plan.text == "Do you mean F06, blocked drum?"
+    assert plan.route == "confirm" and plan.options == ["F06", "F60"]
+    assert plan.issues == [] and plan.links == []
+
+
+@pytest.mark.parametrize("yes", ["हाँ", "हां जी।", "जी", "yes", "Yes, F06.", "F06"])
+def test_yes_answers_the_first_question(agent, yes):
+    session = SessionState()
+    assert _say(agent, session, "F6 के लिए, कौन सा पार्ट चाहिए?").text == F06_HI
+    plan = _say(agent, session, yes)
+    assert plan.route == "lookup" and plan.language == "hi"
+    assert [i.split("#")[1] for i in plan.issues] == ["F06"]
+    assert plan.question == "F06 के लिए, कौन सा पार्ट चाहिए?", "the model must not answer 'yes'"
+    assert session.check is None
+
+
+@pytest.mark.parametrize(
+    "no",
+    [
+        "नहीं",
+        "जी नहीं।",
+        "no",
+        "बिल्कुल नहीं",
+        "சரி இல்லை",
+        "नहिं",
+        "जे नहीं!",
+        "नहीं, F6",
+        "No, not F06",
+        "இல்லை",
+    ],
+)
+def test_no_offers_the_other_code_next(agent, no):
+    session = SessionState()
+    _say(agent, session, "F6 के लिए कौन सा पार्ट चाहिए?")
+    plan = _say(agent, session, no)
+    assert plan.text == F60_HI and plan.options == ["F06", "F60"]
+    plan = _say(agent, session, "हाँ")
+    assert [i.split("#")[1] for i in plan.issues] == ["F60"]
+
+
+def test_two_noes_never_ask_for_the_code_to_be_said_again(agent):
+    session = SessionState()
+    for reply in ("F6 का क्या मतलब है?", "नहीं", "नहीं"):
+        plan = _say(agent, session, reply)
+    assert plan.text == phrase("code_unsure", "hi") and session.check is None
+
+
+@pytest.mark.parametrize("answer", ["F60", "नहीं, F60", "no F60"])
+def test_the_other_code_can_be_named_or_tapped(agent, answer):
+    session = SessionState()
+    _say(agent, session, "F6 के लिए टिकट बनाओ")
+    assert not agent.tickets.path.exists(), "nothing is filed before the answer"
+    plan = agent.plan(answer, session, language="hi")
+    assert plan.route == "ticket" and "F60" in plan.text
+
+
+def test_the_code_misheard_again_repeats_the_same_question(agent):
+    session = SessionState()
+    _say(agent, session, "F6 दिख रहा है")
+    assert _say(agent, session, "F6").text == F06_HI
+    assert _say(agent, session, "सर्फी").text == F06_HI, "one unclear word is not a new question"
+
+
+@pytest.mark.parametrize(
+    "new", ["डाइकिन पर E7 का क्या मतलब है?", "What does E7 mean?", "नहीं, डाइकिन पर E7 आ रहा है अभी"]
+)
+def test_a_new_question_drops_the_check(agent, new):
+    session = SessionState()
+    _say(agent, session, "F6 दिख रहा है")
+    plan = _say(agent, session, new)
+    assert [i.split("#")[1] for i in plan.issues] == ["E7"] and session.check is None
+
+
+def test_only_a_doubtful_spoken_code_is_checked(agent):
+    typed = agent.plan("What does F6 mean?", SessionState())
+    assert [i.split("#")[1] for i in typed.issues] == ["F06"]
+    for text in ("What does F06 mean?", "What is the difference between F6 and F60?"):
+        assert _say(agent, SessionState(), text, "en").route == "lookup"
+    assert _say(agent, SessionState(), "What does E7 mean?", "en").route == "lookup"
+    assert _say(agent, SessionState(), "F6 on the Daikin air conditioner", "en").route == "refuse"
+    assert _say(agent, SessionState(), "My Samsung washer shows F6", "en").route == "refuse"
+
+
+def test_the_check_and_its_answer_carry_a_guided_repair(agent):
+    session = SessionState()
+    _say(agent, session, "Walk me through F6", "en")
+    plan = _say(agent, session, "yes", "en")
+    assert plan.route == "guide" and plan.step[0] == 1 and session.focus.code == "F06"

@@ -4,6 +4,7 @@ A LangGraph state machine:
 
     understand -> route -+-> guide     step-by-step repair, position kept per session
                          +-> ticket    create a service ticket
+                         +-> confirm   the spoken code sounds like another: ask yes or no
                          +-> clarify   the question fits two devices: ask which one
                          +-> lookup    answer by traversing the manual graph
                          +-> refuse    names a brand or code no manual covers
@@ -37,9 +38,17 @@ from langgraph.graph import END, START, StateGraph
 
 from . import llm
 from .config import settings
-from .language import OR, detect_text_language, device_name, gloss, phrase
-from .manuals import Issue, ManualGraph, Mentions
-from .quantities import NUMBER_VALUES, numbers_in
+from .language import (
+    OR,
+    detect_text_language,
+    device_name,
+    fault_name,
+    gloss,
+    phrase,
+    yes_or_no,
+)
+from .manuals import Issue, ManualGraph, Mentions, _codes, replace_code
+from .quantities import NUMBER_VALUES, latin_codes, numbers_in
 from .rag import Chunk, KnowledgeBase
 
 log = logging.getLogger(__name__)
@@ -75,15 +84,27 @@ NAVIGATION = {
 
 
 @dataclass
+class CodeCheck:
+    """A spoken question put aside while we ask "do you mean F06, blocked drum?"."""
+
+    question: str
+    language: str
+    code: str  # as it was heard
+    issues: list[Issue]  # the faults it can stand for
+    asked: int = 0  # the one we are asking about
+
+
+@dataclass
 class SessionState:
     """What one conversation remembers. Owned by the caller, never shared."""
 
     focus: Issue | None = None  # the fault being discussed, for "which part is it?"
     step: int | None = None  # 0-based position in focus.steps while guiding
     pending: str | None = None  # a question waiting for "which device?"
+    check: CodeCheck | None = None  # a question waiting for "do you mean F06?"
 
     def clear(self) -> None:
-        self.focus = self.step = self.pending = None
+        self.focus = self.step = self.pending = self.check = None
 
 
 @dataclass
@@ -149,6 +170,7 @@ class TurnState(TypedDict, total=False):
     question: str  # as heard
     english: str  # with English keywords, or translated, and rewritten; what the rules read
     language: str
+    spoken: bool  # heard, so a code in it may be misheard
     session: SessionState
     history: llm.History
     mentions: Mentions
@@ -179,7 +201,7 @@ class Agent:
 
     def _build(self):
         g = StateGraph(TurnState)
-        actions = ("guide", "ticket", "clarify", "lookup", "refuse")
+        actions = ("guide", "ticket", "confirm", "clarify", "lookup", "refuse")
         for name in ("understand", "route", "search", "widen", *actions):
             g.add_node(name, getattr(self, f"_{name}"))
         g.add_edge(START, "understand")
@@ -199,6 +221,7 @@ class Agent:
         backend: str = "extractive",
         attempt: int = 0,
         language: str | None = None,
+        spoken: bool = False,
     ) -> Plan:
         """With the extractive backend, search answers are composed from manual fields
         instead of being left to a language model. `attempt` > 0 retrieves more widely."""
@@ -207,6 +230,7 @@ class Agent:
             {
                 "question": question,
                 "language": language or detect_text_language(question),
+                "spoken": spoken,
                 "session": session,
                 "history": history or [],
                 "attempt": attempt,
@@ -234,7 +258,7 @@ class Agent:
             route=state["route"],
             # A follow-up is generated from its rewritten form. Other languages keep the
             # user's words, because the prompt takes the reply language from them.
-            question=state["english"] if language == "en" else question,
+            question=state["english"] if language == "en" else state["question"],
             language=language,
             reply=reply,
             chunks=chunks,
@@ -251,7 +275,42 @@ class Agent:
     # -- nodes ----------------------------------------------------------------
 
     def _understand(self, s: TurnState) -> TurnState:
+        resumed = self._answer_to_check(s)
+        return {**resumed, **self._read({**s, **resumed})}
+
+    def _answer_to_check(self, s: TurnState) -> TurnState:
+        """Take up the question that waited for "do you mean F06?", if this turn settles it."""
+        session, check = s["session"], s["session"].check
+        if not check:
+            return {}
+        text = s["question"]
+        words, codes = len(text.split()), _codes(gloss(text))
+        # A longer sentence asks something new, whatever it begins with.
+        answer = yes_or_no(text) if words <= (6 if codes else 4) else None
+        asked = check.issues[check.asked]
+        # "No, F60" settles it. "No, not F06" does not.
+        named = [i for i in check.issues if i.code in codes and (answer is not False or i != asked)]
+        chosen = None
+        if named and (answer is not None or words <= 3):
+            chosen = named[0]
+        elif answer:
+            chosen = asked
+        if chosen:
+            session.check = None
+            question = replace_code(latin_codes(check.question), check.code, chosen.code)
+            return {"question": question, "language": check.language, "spoken": False}
+        if answer is False:
+            check.asked += 1
+        elif not (codes == [check.code] and words <= 3) and not (s["spoken"] and words <= 2):
+            # Not just the code, misheard once more, and not a word or two we did not catch.
+            session.check = None
+            return {}
+        return {"language": check.language}
+
+    def _read(self, s: TurnState) -> TurnState:
         session, question = s["session"], s["question"]
+        if session.check:  # still waiting: nothing else in this turn matters
+            return {"english": question, "mentions": Mentions()}
         english = gloss(question)
         mentions = self.graph.link(english)
         if s["language"] != "en" and not mentions.issues and session.step is None:
@@ -260,7 +319,8 @@ class Agent:
             english = llm.translate(question, "en", s["backend"]) or english
             mentions = self.graph.link(english)
 
-        if session.pending and mentions.category and not mentions.issues:
+        answers_which_device = mentions.category and not (mentions.issues or mentions.unknown_codes)
+        if session.pending and answers_which_device:
             # "Which device?" -> "the washing machine": resume the parked question.
             english = f"{session.pending} ({mentions.category})"
             mentions = self.graph.link(english)
@@ -284,11 +344,14 @@ class Agent:
 
     def _route(self, s: TurnState) -> TurnState:
         session, text, m = s["session"], s["english"].lower(), s["mentions"]
+        if session.check or (s["spoken"] and self._sounds_like_another(s)):
+            return {"route": "confirm"}
         if session.step is not None and _navigation(s["question"]):
             return {"route": "guide"}
-        if _TICKET.search(text):
+        unknown = m.unknown_codes and not m.issues
+        if _TICKET.search(text) and not unknown:  # else it would be filed for the last fault
             return {"route": "ticket"}
-        if m.other_brand or (m.unknown_codes and not m.issues):
+        if m.other_brand or unknown:
             return {"route": "refuse"}
         if m.ambiguous and not _SHARED.search(text):
             return {"route": "clarify"}
@@ -300,6 +363,25 @@ class Agent:
         if _MISHEARD_CODE.search(s["question"].lower()):
             return {"route": "clarify"}
         return {"route": "search"}
+
+    def _sounds_like_another(self, s: TurnState) -> bool:
+        found = None if s["mentions"].other_brand else self.graph.sound_alikes(s["english"])
+        if found:
+            s["session"].check = CodeCheck(s["question"], s["language"], *found)
+        return bool(found)
+
+    def _confirm(self, s: TurnState) -> TurnState:
+        """One fault at a time, yes or no. Never "say it again": it would be misheard again."""
+        check, language = s["session"].check, s["language"]
+        options = [i.code for i in check.issues]
+        if check.asked == len(check.issues):
+            s["session"].check = None
+            return {"text": phrase("code_unsure", language), "localized": True}
+        issue = check.issues[check.asked]
+        text = phrase("code_check", language).format(
+            code=issue.code, fault=fault_name(issue.code, issue.title, language)
+        )
+        return {"text": text, "localized": True, "options": options}
 
     def _guide(self, s: TurnState) -> TurnState:
         session, language = s["session"], s["language"]

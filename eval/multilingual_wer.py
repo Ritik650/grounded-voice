@@ -13,14 +13,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import random
 import statistics
 import sys
 import time
-import unicodedata
 from pathlib import Path
-
-import jiwer
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -29,38 +25,7 @@ from app.audio import load_audio
 from app.config import settings
 from eval import fleurs
 from eval.batched import transcribe_batch
-
-
-def normalize(text: str) -> str:
-    """Lowercase, NFC, and punctuation to spaces.
-
-    Combining marks are kept. Whisper's own "basic" normaliser strips them, which deletes
-    the vowel signs of Indic scripts and reports a flatteringly low error rate.
-    """
-    text = unicodedata.normalize("NFC", text.lower())
-    text = "".join(" " if unicodedata.category(ch)[0] in "PSC" else ch for ch in text)
-    return " ".join(text.split())
-
-
-def score(pairs: list[tuple[str, str]]) -> dict:
-    """Corpus WER/CER with a 95% bootstrap interval over clips."""
-    words = [(_errors(jiwer.process_words(r, h)), len(r.split())) for r, h in pairs]
-    chars = [(_errors(jiwer.process_characters(r, h)), len(r)) for r, h in pairs]
-    rng = random.Random(0)
-    resampled = []
-    for _ in range(1000):
-        draw = rng.choices(words, k=len(words))
-        resampled.append(sum(e for e, _ in draw) / sum(n for _, n in draw))
-    resampled.sort()
-    return {
-        "wer": round(sum(e for e, _ in words) / sum(n for _, n in words), 4),
-        "wer_ci95": [round(resampled[25], 4), round(resampled[974], 4)],
-        "cer": round(sum(e for e, _ in chars) / sum(n for _, n in chars), 4),
-    }
-
-
-def _errors(m) -> int:
-    return m.substitutions + m.deletions + m.insertions
+from eval.scoring import normalize, score
 
 
 def evaluate(asr: ASR, language: str, limit: int, transform=None) -> dict:

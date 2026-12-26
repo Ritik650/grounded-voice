@@ -13,6 +13,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E402"]  # sys.path is set up in conftest before app imports
 "eval/*" = ["E402"]   # same, for standalone script entry points
+"training/*" = ["E402"]  # same: the notebook fetches the code it imports
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

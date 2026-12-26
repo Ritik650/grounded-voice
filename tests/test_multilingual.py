@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 
 import numpy as np
 import pytest
@@ -9,7 +10,7 @@ import pytest
 from app import llm
 from app.asr import ASR, RoutedASR, SarvamASR, Transcript
 from app.audio import wav_bytes
-from app.config import settings
+from app.config import model_source, settings
 from app.language import PHRASES, detect_text_language, phrase
 from app.tts import TTS, SarvamEngine
 
@@ -128,6 +129,55 @@ def test_only_confident_english_takes_the_fast_path(monkeypatch, guess, prob, ex
     assert asr.transcribe(np.zeros(16_000, np.float32)).text == expected
 
 
+@pytest.mark.parametrize(
+    ("detected", "expected"),
+    [("hi", "tuned"), ("ta", "multilingual"), ("en", "multilingual")],
+)
+def test_only_hindi_takes_the_fine_tuned_model(monkeypatch, detected, expected):
+    class Tuned:
+        def transcribe(self, audio, **kwargs):
+            assert kwargs["language"] == "hi"
+            return Transcript("tuned", "hi")
+
+    asr = RoutedASR.__new__(RoutedASR)
+    asr.hindi, asr.model = Tuned(), type("Model", (), {})()
+    monkeypatch.setattr(ASR, "detect_language", lambda self, audio: (detected, 0.8))
+    monkeypatch.setattr(
+        ASR, "transcribe", lambda self, audio, language, **kw: Transcript("multilingual", language)
+    )
+    heard = asr.transcribe(np.zeros(16_000, np.float32))
+    assert (heard.text, heard.language, heard.language_prob) == (expected, detected, 0.8)
+    assert asr.transcribe(np.zeros(16_000, np.float32), language="hi").text == "tuned"
+
+
+def test_without_the_fine_tuned_model_the_app_still_starts(monkeypatch):
+    def load(self, name=None, *args, **kwargs):
+        self.model_size = name or "small"
+        if name and "whisper-small-hi" in name and offline:
+            raise ConnectionError("no internet, and it was never downloaded")
+
+    monkeypatch.setattr(ASR, "__init__", load)
+    monkeypatch.setattr(ASR, "multilingual", True)
+    monkeypatch.setattr(RoutedASR, "device", "cpu", raising=False)
+    monkeypatch.setattr(RoutedASR, "compute_type", "int8", raising=False)
+    offline = True
+    assert RoutedASR().hindi is None
+    offline = False
+    assert RoutedASR().hindi.model_size == settings.asr_hindi_model
+    monkeypatch.setattr(settings, "asr_hindi_model", "")
+    assert RoutedASR().hindi is None
+
+
+def test_the_hindi_model_is_pinned_to_one_commit(tmp_path):
+    default = type(settings).model_fields["asr_hindi_model"].default
+    repo, revision = model_source(default)
+    assert repo == "Ritik1825/whisper-small-hi" and re.fullmatch("[0-9a-f]{40}", revision)
+    assert model_source("small") == ("small", None)
+    folder = tmp_path / "me@home"
+    folder.mkdir()
+    assert model_source(str(folder)) == (str(folder), None)
+
+
 def test_confident_english_never_leaves_the_machine(monkeypatch):
     class Hosted:
         def transcribe(self, audio):
@@ -233,3 +283,23 @@ def test_hosted_only_loads_no_local_speech_model(monkeypatch):
     asr.client = _sarvam(monkeypatch, lambda _: httpx.Response(500))
     heard = asr.transcribe_final(np.zeros(16_000, np.float32))
     assert heard and not heard.confident, "a failure must lead to asking again, not to silence"
+
+
+def test_scores_compare_two_models_on_the_same_clips():
+    from eval.scoring import change, score
+
+    said = [("a b c d", "a b c d"), ("e f g h", "e f g h")] * 10
+    heard = [(ref, ref.replace("b", "x")) for ref, _ in said]
+    assert score(said)["wer"] == 0 and score(heard)["wer"] == 0.125
+    gain = change(heard, said)
+    assert gain["wer"] == -0.125 and gain["wer_ci95"][1] < 0
+    # Twenty clips of two sentences are two independent samples, not twenty.
+    by_sentence = score(heard, groups=[ref for ref, _ in said])
+    assert by_sentence["wer"] == 0.125 and by_sentence["wer_ci95"] == [0.0, 0.25]
+
+
+@pytest.mark.parametrize("text", ["एरर कोड F03", "एरर कोड एफ तीन", "f3 आ रहा है"])
+def test_a_fault_code_counts_however_it_is_written(text):
+    from eval.scoring import fault_codes
+
+    assert fault_codes(text) == {"F3"}

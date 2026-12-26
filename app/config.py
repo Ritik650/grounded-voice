@@ -13,6 +13,14 @@ MODELS_DIR = ROOT / "models"
 DATA_DIR = ROOT / "data"
 
 
+def model_source(name: str) -> tuple[str, str | None]:
+    """Split "owner/model@commit" into its two parts. A folder or a size stays as it is."""
+    if Path(name).is_dir():
+        return name, None
+    name, _, revision = name.partition("@")
+    return name, revision or None
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -40,6 +48,10 @@ class Settings(BaseSettings):
     # 4.6). Do not go lower. At 12 s real voices sent it into repetition loops (WER 16), which
     # synthesised speech did not show.
     asr_english_window_s: int = 20
+    # Whisper small fine-tuned on Hindi (training/), downloaded on the first start. Pinned to one
+    # commit, so that a later upload cannot change what the app hears. A folder works too. If it
+    # cannot be loaded, or with "", the multilingual model does Hindi as well.
+    asr_hindi_model: str = "Ritik1825/whisper-small-hi@343c59641d5ae342dcf0df8bbc07b2233e1d03e5"
     asr_threads: int = 0  # 0: half the logical cores, at most 8
     asr_device: str = "cpu"
     asr_compute_type: str = "int8"

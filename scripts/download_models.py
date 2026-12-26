@@ -38,7 +38,7 @@ def piper_url(voice: str) -> str:
 
 
 def main() -> int:
-    from app.config import settings
+    from app.config import model_source, settings
 
     voices = sys.argv[1:] or [
         settings.piper_voice,
@@ -77,6 +77,9 @@ def main() -> int:
     for size in (settings.asr_model_size, settings.asr_english_model, settings.asr_router_model):
         if size:
             download_model(size)
+    source, revision = model_source(settings.asr_hindi_model)
+    if source and "hi" in settings.languages and not Path(source).is_dir():
+        download_model(source, revision=revision)
 
     print("Done.")
     return 0
